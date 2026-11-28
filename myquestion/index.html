@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Secure Question Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style> body { font-family: 'Inter', sans-serif; } </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-4 sm:p-6 flex flex-col items-center justify-center antialiased">
+
+    <div id="app-container" class="w-full max-w-4xl mx-auto space-y-6">
+        
+        <!-- PHASE 1: LOGIN WITH ROLL & OFFLINE OTP -->
+        <div id="phase-login" class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 w-full max-w-md mx-auto shadow-2xl space-y-6">
+            <div class="w-16 h-16 mx-auto bg-indigo-500/10 border border-indigo-500/30 rounded-2xl flex items-center justify-center text-indigo-400">
+                <i data-lucide="key-round" class="w-8 h-8"></i>
+            </div>
+            <div class="text-center">
+                <h2 class="text-2xl font-bold text-white">Student Secure Login</h2>
+                <p class="text-xs text-slate-400 mt-1">Enter your Roll Number and your Offline OTP.</p>
+            </div>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">Roll Number</label>
+                    <input type="text" id="input-roll" required placeholder="e.g. 21091A0501" class="w-full bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500 transition uppercase">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">Offline OTP (4-Digits)</label>
+                    <input type="password" id="input-otp" required placeholder="••••" maxlength="4" class="w-full bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3 text-center text-lg font-bold tracking-widest text-white focus:outline-none focus:border-indigo-500 transition">
+                </div>
+                <p id="login-error" class="hidden text-xs text-rose-400 font-medium text-center"></p>
+                <button type="submit" id="btn-login" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] transition rounded-xl font-semibold text-white shadow-lg flex items-center justify-center space-x-2">
+                    <span>Authenticate & Enter</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <!-- PHASE 2: WAITING ROOM -->
+        <div id="phase-waiting" class="hidden bg-slate-900 border border-slate-800 rounded-3xl p-8 w-full max-w-md mx-auto text-center shadow-2xl space-y-6">
+            <div class="w-16 h-16 mx-auto bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-center text-amber-400 animate-pulse">
+                <i data-lucide="compass" class="w-8 h-8"></i>
+            </div>
+            <div class="space-y-2">
+                <h2 class="text-2xl font-bold text-white">Authenticated Successfully</h2>
+                <p id="wait-desc" class="text-xs text-slate-400">Waiting for faculty to drop the selection window...</p>
+            </div>
+            <div class="bg-slate-800/50 border border-slate-800 rounded-2xl p-4 text-xs text-slate-300">
+                <div>Roll: <span id="display-roll" class="font-mono font-bold text-indigo-400">--</span></div>
+            </div>
+        </div>
+
+        <!-- PHASE 3: STAGGERED MATH VERIFICATION GATEWAY -->
+        <div id="phase-math-task" class="hidden bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 w-full max-w-md mx-auto text-center shadow-2xl space-y-6">
+            <div class="w-16 h-16 mx-auto bg-indigo-500/10 border border-indigo-500/30 rounded-2xl flex items-center justify-center text-indigo-400">
+                <i data-lucide="calculator" class="w-8 h-8"></i>
+            </div>
+            <div class="space-y-1">
+                <h2 class="text-xl font-bold text-white">Quick Math Verification</h2>
+                <p id="math-wave-status" class="text-xs text-slate-400">Staggered access queue active...</p>
+            </div>
+
+            <div id="math-box" class="hidden bg-slate-950 border border-slate-800 rounded-2xl p-5 space-y-4">
+                <p id="math-question" class="text-lg font-bold text-indigo-300 font-mono">-- + -- = ?</p>
+                <form id="math-form" class="space-y-3">
+                    <input type="number" id="math-answer-input" required placeholder="Enter answer" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-center text-base font-bold text-white focus:outline-none focus:border-indigo-500 transition">
+                    <p id="math-error" class="hidden text-xs text-rose-400 font-medium">Incorrect answer. Try again.</p>
+                    <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold text-white text-xs shadow-lg transition">
+                        Verify & Draw Cards
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- PHASE 4: DYNAMIC CARD DRAW, WATERMARKED CANVAS & INDIVIDUAL LINK -->
+        <div id="phase-selection" class="hidden space-y-6">
+            <header class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-4 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 id="draw-heading" class="font-bold text-white text-base sm:text-lg">Select 1 of 3 Secret Cards</h1>
+                        <p id="header-student-info" class="text-xs text-slate-400">--</p>
+                    </div>
+                </div>
+                <span id="session-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">LIVE</span>
+            </header>
+
+            <div id="picked-banner" class="hidden bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-6 text-center space-y-4">
+                <div class="w-12 h-12 mx-auto bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+                <h2 id="picked-q-title" class="text-xl font-bold text-emerald-400">Card Assigned</h2>
+                
+                <!-- Watermarked Canvas (Auto-resizes for multi-part questions) -->
+                <div class="relative bg-slate-950 border border-slate-800 rounded-2xl p-3 overflow-hidden shadow-inner">
+                    <canvas id="secure-question-canvas" class="w-full h-auto rounded-xl mx-auto"></canvas>
+                    <p class="text-[10px] text-slate-500 text-center mt-2">🔒 Protected digital assignment display. Personal watermark active.</p>
+                </div>
+
+                <!-- INDIVIDUAL LINK BOX -->
+                <div id="individual-link-box" class="hidden bg-indigo-950/40 border border-indigo-500/40 rounded-2xl p-5 space-y-3 mt-4">
+                    <div class="flex items-center justify-center space-x-2 text-indigo-300">
+                        <i data-lucide="external-link" class="w-5 h-5"></i>
+                        <h3 class="font-bold text-sm">Your Assigned Exam / Submission Link</h3>
+                    </div>
+                    <p class="text-xs text-slate-400">Click below to open your personalized workspace or submission portal.</p>
+                    <a id="student-assigned-link" href="#" target="_blank" class="inline-block py-3 px-6 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-900/40 transition">
+                        Launch Assigned Resource 🚀
+                    </a>
+                </div>
+            </div>
+
+            <!-- Cards Container -->
+            <div id="three-cards-container" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, doc, getDoc, setDoc, onSnapshot, runTransaction, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBXECIZa45dq-o8Ka4G9Y1N7nll7cyli2U",
+  authDomain: "stuattnd.firebaseapp.com",
+  projectId: "stuattnd",
+  storageBucket: "stuattnd.firebasestorage.app",
+  messagingSenderId: "511533506488",
+  appId: "1:511533506488:web:aca4de3d513915d012f94d",
+  measurementId: "G-9PZZM5LFKX"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const sessionDocRef = doc(db, "config", "session_state");
+        const mappingDocRef = doc(db, "config", "shuffled_mapping");
+        const questionsDocRef = doc(db, "config", "custom_question_bank");
+        const selectionsCol = collection(db, "question_pick_ai");
+        const rosterCol = collection(db, "student_roster");
+
+        let currentStudent = { roll: '', name: '' };
+        let sessionState = { status: 'LOBBY', showLinks: false };
+        let shuffledMapping = [];
+        let questionsBank = {};
+        let myAssignedCards = [];
+        let isProcessing = false;
+        let isMathVerified = false;
+        let correctMathAns = 0;
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            const savedRoll = localStorage.getItem('auth_roll');
+            const savedName = localStorage.getItem('auth_name');
+            if (localStorage.getItem('math_verified') === 'true') {
+                isMathVerified = true;
+            }
+
+            await loadMapping();
+            await loadQuestionsBank();
+            
+            if (savedRoll && savedName) {
+                currentStudent = { roll: savedRoll, name: savedName };
+                document.getElementById('display-roll').textContent = savedRoll;
+                document.getElementById('header-student-info').textContent = `${savedName} (${savedRoll})`;
+            }
+            listenToSession();
+            listenToResetCheck(savedRoll);
+            generateMathProblem();
+            lucide.createIcons();
+        });
+
+        function generateMathProblem() {
+            const num1 = Math.floor(10 + Math.random() * 40);
+            const num2 = Math.floor(10 + Math.random() * 40);
+            correctMathAns = num1 + num2;
+            document.getElementById('math-question').textContent = `${num1} + ${num2} = ?`;
+        }
+
+        document.getElementById('math-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const userAns = parseInt(document.getElementById('math-answer-input').value.trim());
+            const errEl = document.getElementById('math-error');
+
+            if (userAns === correctMathAns) {
+                isMathVerified = true;
+                localStorage.setItem('math_verified', 'true');
+                transitionToSelectionView();
+            } else {
+                errEl.classList.remove('hidden');
+            }
+        });
+
+        function listenToResetCheck(roll) {
+            if (!roll) return;
+            onSnapshot(selectionsCol, (snapshot) => {
+                let stillPicked = false;
+                snapshot.docs.forEach(d => {
+                    if (d.data().roll === roll) stillPicked = true;
+                });
+                if (!stillPicked && localStorage.getItem('was_picked') === 'true') {
+                    localStorage.removeItem('auth_roll');
+                    localStorage.removeItem('auth_name');
+                    localStorage.removeItem('was_picked');
+                    localStorage.removeItem('math_verified');
+                    localStorage.removeItem('my_3_cards');
+                    alert("Your selection was reset by the faculty.");
+                    window.location.reload();
+                }
+            });
+        }
+
+        async function loadMapping() {
+            const snap = await getDoc(mappingDocRef);
+            if (snap.exists() && Array.isArray(snap.data().mapping)) {
+                shuffledMapping = snap.data().mapping;
+            } else {
+                shuffledMapping = [];
+            }
+        }
+
+        async function loadQuestionsBank() {
+            const snap = await getDoc(questionsDocRef);
+            if (snap.exists()) {
+                questionsBank = snap.data().questions || {};
+            }
+        }
+
+        function listenToSession() {
+            onSnapshot(sessionDocRef, async (docSnap) => {
+                if (docSnap.exists()) {
+                    sessionState = docSnap.data();
+                    await loadMapping();
+                    await loadQuestionsBank();
+                    transitionToSelectionView();
+
+                    if (sessionState.showLinks && currentStudent.roll) {
+                        const otpSnap = await getDoc(doc(db, "student_otps", currentStudent.roll));
+                        if (otpSnap.exists() && otpSnap.data().link) {
+                            document.getElementById('student-assigned-link').href = otpSnap.data().link;
+                            document.getElementById('individual-link-box').classList.remove('hidden');
+                        }
+                    } else {
+                        document.getElementById('individual-link-box').classList.add('hidden');
+                    }
+                }
+            });
+        }
+
+        async function transitionToSelectionView() {
+            const savedRoll = localStorage.getItem('auth_roll');
+            if (!savedRoll) return;
+
+            if (sessionState.status === 'LOBBY' || sessionState.status === 'READY') {
+                document.getElementById('phase-login').classList.add('hidden');
+                document.getElementById('phase-waiting').classList.remove('hidden');
+                document.getElementById('phase-math-task').classList.add('hidden');
+                document.getElementById('phase-selection').classList.add('hidden');
+            } else if (sessionState.status === 'OPEN' || sessionState.status === 'CLOSED') {
+                document.getElementById('phase-login').classList.add('hidden');
+                document.getElementById('phase-waiting').classList.add('hidden');
+
+                if (!isMathVerified) {
+                    document.getElementById('phase-math-task').classList.remove('hidden');
+                    document.getElementById('phase-selection').classList.add('hidden');
+
+                    try {
+                        const rosterSnap = await getDocs(rosterCol);
+                        const students = rosterSnap.docs.map(d => d.id).sort();
+                        const myIndex = students.indexOf(savedRoll);
+                        const waveDelay = 500 + Math.min(Math.max(myIndex, 0) * 25, 1000);
+
+                        document.getElementById('math-wave-status').textContent = `Queue wave syncing... Unlocking in ${(waveDelay/1000).toFixed(1)}s`;
+                        
+                        setTimeout(() => {
+                            document.getElementById('math-wave-status').textContent = "Solve the math task to draw your cards:";
+                            document.getElementById('math-box').classList.remove('hidden');
+                        }, waveDelay);
+                    } catch (e) {
+                        document.getElementById('math-wave-status').textContent = "Solve the math task to draw your cards:";
+                        document.getElementById('math-box').classList.remove('hidden');
+                    }
+
+                } else {
+                    document.getElementById('phase-math-task').classList.add('hidden');
+                    document.getElementById('phase-selection').classList.remove('hidden');
+                    subscribeSelectionsAndInitCards();
+                }
+            }
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const roll = document.getElementById('input-roll').value.trim().toUpperCase();
+            const otpInput = document.getElementById('input-otp').value.trim();
+            const errorEl = document.getElementById('login-error');
+            const btn = document.getElementById('btn-login');
+
+            btn.disabled = true;
+            btn.textContent = "Verifying...";
+            errorEl.classList.add('hidden');
+
+            try {
+                const otpSnap = await getDoc(doc(db, "student_otps", roll));
+                if (!otpSnap.exists()) throw "Invalid Roll Number.";
+                const data = otpSnap.data();
+                if (data.otp !== otpInput) throw "Incorrect Offline OTP.";
+
+                localStorage.setItem('auth_roll', roll);
+                localStorage.setItem('auth_name', data.name);
+                currentStudent = { roll, name: data.name };
+
+                await setDoc(doc(db, "student_roster", roll), { roll, name: data.name, joinedAt: new Date() });
+
+                document.getElementById('display-roll').textContent = roll;
+                document.getElementById('header-student-info').textContent = `${data.name} (${roll})`;
+
+                document.getElementById('phase-login').classList.add('hidden');
+                document.getElementById('phase-waiting').classList.remove('hidden');
+                listenToSession();
+                listenToResetCheck(roll);
+            } catch (err) {
+                errorEl.textContent = typeof err === 'string' ? err : "Authentication failed.";
+                errorEl.classList.remove('hidden');
+                btn.disabled = false;
+                btn.textContent = "Authenticate & Enter";
+            }
+        });
+
+        function subscribeSelectionsAndInitCards() {
+            onSnapshot(selectionsCol, async (snapshot) => {
+                await loadMapping();
+                await loadQuestionsBank();
+                const totalCards = shuffledMapping.length;
+                let userPickedCard = null;
+                const takenCards = [];
+
+                snapshot.docs.forEach(docSnap => {
+                    const data = docSnap.data();
+                    const cardNo = parseInt(docSnap.id);
+                    takenCards.push(cardNo);
+                    if (data.roll === currentStudent.roll) {
+                        userPickedCard = cardNo;
+                    }
+                });
+
+                if (userPickedCard) {
+                    localStorage.setItem('was_picked', 'true');
+                    const qNo = shuffledMapping[userPickedCard - 1];
+                    document.getElementById('picked-banner').classList.remove('hidden');
+                    document.getElementById('picked-q-title').textContent = `Card #${userPickedCard} Assigned (Question #${qNo})`;
+                    
+                    const qText = questionsBank[qNo] || `Question #${qNo} details loaded from instructor bank.`;
+                    renderSecureQuestion(qText, currentStudent.roll, currentStudent.name);
+                    document.getElementById('three-cards-container').classList.add('hidden');
+                } else {
+                    const availableCards = Array.from({ length: totalCards }, (_, i) => i + 1).filter(c => !takenCards.includes(c));
+                    const drawCount = Math.min(3, availableCards.length);
+                    document.getElementById('draw-heading').textContent = `Select 1 of ${drawCount} Secret Cards (Pool: ${totalCards})`;
+
+                    let savedCards = JSON.parse(localStorage.getItem('my_3_cards')) || [];
+                    savedCards = savedCards.filter(c => c >= 1 && c <= totalCards && !takenCards.includes(c));
+
+                    if (savedCards.length < drawCount) {
+                        const extras = availableCards.filter(c => !savedCards.includes(c));
+                        for (let i = extras.length - 1; i > 0; i--) {
+                            const j = Math.floor(Math.random() * (i + 1));
+                            [extras[i], extras[j]] = [extras[j], extras[i]];
+                        }
+                        savedCards = savedCards.concat(extras.slice(0, drawCount - savedCards.length));
+                        localStorage.setItem('my_3_cards', JSON.stringify(savedCards));
+                    }
+
+                    myAssignedCards = savedCards;
+                    renderCards(userPickedCard);
+                }
+            });
+        }
+
+        function renderCards(userPickedCard) {
+            const container = document.getElementById('three-cards-container');
+            container.innerHTML = '';
+
+            if (myAssignedCards.length === 0) {
+                container.innerHTML = `<div class="col-span-3 text-center text-xs text-slate-400 py-8">No available cards left in the current deck.</div>`;
+                return;
+            }
+
+            myAssignedCards.forEach(cardNo => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 hover:border-indigo-500 rounded-3xl p-8 text-center cursor-pointer transition-all duration-200 active:scale-95 shadow-xl flex flex-col items-center justify-center space-y-4";
+                card.innerHTML = `
+                    <div class="w-14 h-14 bg-indigo-600/20 border border-indigo-500/40 rounded-2xl flex items-center justify-center text-indigo-400">
+                        <i data-lucide="help-circle" class="w-7 h-7"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Secret Card #${cardNo}</h3>
+                        <p class="text-xs text-slate-400 mt-1">Click to draw & lock question</p>
+                    </div>
+                `;
+
+                if (sessionState.status === 'OPEN') {
+                    card.onclick = () => pickCard(cardNo, card);
+                } else {
+                    card.style.opacity = "0.5";
+                    card.style.cursor = "not-allowed";
+                }
+
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        async function pickCard(cardNo, el) {
+            if (isProcessing || sessionState.status !== 'OPEN') return;
+            isProcessing = true;
+
+            el.style.opacity = "0.5";
+            el.innerHTML = `<span class="w-6 h-6 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin inline-block"></span><span class="text-xs text-slate-400 mt-2">Claiming card...</span>`;
+
+            let chosenCard = cardNo;
+            let qNo = shuffledMapping[chosenCard - 1];
+
+            try {
+                const rosterSnap = await getDocs(rosterCol);
+                const sortedRolls = rosterSnap.docs.map(d => d.id).sort();
+                const myIdx = sortedRolls.indexOf(currentStudent.roll);
+                const neighborRolls = new Set();
+                if (myIdx > 0) neighborRolls.add(sortedRolls[myIdx - 1]);
+                if (myIdx >= 0 && myIdx < sortedRolls.length - 1) neighborRolls.add(sortedRolls[myIdx + 1]);
+
+                const picksSnap = await getDocs(selectionsCol);
+                const takenCardSet = new Set();
+                const neighborQuestions = new Set();
+
+                picksSnap.docs.forEach(d => {
+                    const data = d.data();
+                    takenCardSet.add(Number(d.id));
+                    if (neighborRolls.has(data.roll) && data.questionNo) {
+                        neighborQuestions.add(String(data.questionNo));
+                    }
+                });
+
+                if (sessionState.effectiveMode === 'ROLLOUT' && neighborQuestions.has(String(qNo))) {
+                    const altCandidates = [
+                        ...myAssignedCards.filter(c => c !== cardNo && !takenCardSet.has(c)),
+                        ...Array.from({ length: shuffledMapping.length }, (_, i) => i + 1).filter(c => !takenCardSet.has(c))
+                    ];
+                    const nonColliding = altCandidates.find(c => !neighborQuestions.has(String(shuffledMapping[c - 1])));
+                    if (nonColliding) {
+                        chosenCard = nonColliding;
+                        qNo = shuffledMapping[chosenCard - 1];
+                    }
+                }
+
+                const docRef = doc(db, "question_pick_ai", String(chosenCard));
+                await runTransaction(db, async (tx) => {
+                    const docSnap = await tx.get(docRef);
+                    if (docSnap.exists()) throw "Card was just claimed by another student! Please pick another card.";
+                    
+                    tx.set(docRef, {
+                        roll: currentStudent.roll,
+                        name: currentStudent.name,
+                        cardNo: chosenCard,
+                        questionNo: qNo,
+                        timestamp: new Date()
+                    });
+                });
+            } catch (err) {
+                alert(err);
+                isProcessing = false;
+                subscribeSelectionsAndInitCards();
+            }
+        }
+
+        function renderSecureQuestion(questionText, studentRoll, studentName) {
+            const canvas = document.getElementById('secure-question-canvas');
+            const ctx = canvas.getContext('2d');
+
+            const canvasWidth = 860;
+            const paddingX = 40;
+            const maxWidth = canvasWidth - paddingX * 2;
+            const lineHeight = 28;
+            const topY = 95;
+
+            ctx.font = '16px Inter, sans-serif';
+
+            const normalizedText = String(questionText || '')
+                .replace(/\\n/g, '\n')
+                .replace(/\s+(?=[a-dA-D][\)\.]\s)/g, '\n');
+
+            const paragraphs = normalizedText.split(/\r?\n/);
+            const wrappedLines = [];
+
+            paragraphs.forEach((para, idx) => {
+                const trimmed = para.trim();
+                if (!trimmed) {
+                    wrappedLines.push('');
+                    return;
+                }
+                const words = trimmed.split(/\s+/);
+                let line = '';
+                for (let n = 0; n < words.length; n++) {
+                    const testLine = line + words[n] + ' ';
+                    if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+                        wrappedLines.push(line.trim());
+                        line = words[n] + ' ';
+                    } else {
+                        line = testLine;
+                    }
+                }
+                if (line.trim()) wrappedLines.push(line.trim());
+                if (idx < paragraphs.length - 1) wrappedLines.push('');
+            });
+
+            const requiredHeight = Math.max(260, topY + wrappedLines.length * lineHeight + 50);
+            canvas.width = canvasWidth;
+            canvas.height = requiredHeight;
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.font = 'bold 20px Inter, sans-serif';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.rotate(-15 * Math.PI / 180);
+            for (let wy = 80; wy < canvas.height + 250; wy += 140) {
+                ctx.fillText(`ASSIGNED TO: ${studentRoll} (${studentName})`, -40, wy);
+            }
+            ctx.restore();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 20px Inter, sans-serif';
+            ctx.fillText('Assigned Question Details:', paddingX, 50);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '16px Inter, sans-serif';
+            let y = topY;
+            wrappedLines.forEach(textLine => {
+                if (textLine) {
+                    ctx.fillText(textLine, paddingX, y);
+                }
+                y += lineHeight;
+            });
+        }
+
+        lucide.createIcons();
+    </script>
+</body>
+</html>
