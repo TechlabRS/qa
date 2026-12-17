@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ActivityPulse • Git-Style Personal & Work Commit Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-sky: #e0f2fe;
+      --bg-mint: #dcfce7;
+      --bg-violet: #f3e8ff;
+      --bg-wheat: #fef3c7;
+      --bg-pink: #fce7f3;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: linear-gradient(135deg, #e0f2fe 0%, #f3e8ff 35%, #dcfce7 70%, #fef3c7 100%);
+      background-attachment: fixed;
+      color: #1e293b;
+      min-height: 100vh;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 10px 30px -5px rgba(56, 189, 248, 0.12), 0 4px 12px -2px rgba(139, 92, 246, 0.08);
+    }
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(203, 213, 225, 0.7);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .glass-pill:hover {
+      transform: translateY(-1px);
+      background: #ffffff;
+    }
+    /* Git Heatmap Cells - Vibrant Emerald/Sky/Violet Light Theme */
+    .heat-0 { background-color: #f1f5f9; border: 1px solid #e2e8f0; }
+    .heat-1 { background-color: #bbf7d0; border: 1px solid #86efac; }
+    .heat-2 { background-color: #4ade80; border: 1px solid #22c55e; }
+    .heat-3 { background-color: #16a34a; border: 1px solid #15803d; }
+    .heat-4 { background-color: #7c3aed; border: 1px solid #6d28d9; box-shadow: 0 0 8px rgba(124, 58, 237, 0.35); }
+
+    .heat-cell {
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .heat-cell:hover {
+      transform: scale(1.35);
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+    }
+    .heat-cell.selected-day {
+      outline: 2.5px solid #0284c7;
+      outline-offset: 1px;
+      transform: scale(1.25);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.4);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.5);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="pb-20">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 glass-card border-b border-white/80">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 via-violet-500 to-emerald-400 flex items-center justify-center text-white font-extrabold text-lg shadow-md">
+          ⚡
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-lg tracking-tight text-slate-800">ActivityPulse</h1>
+            <span id="syncBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+              Connecting...
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Git-Style Daily Commit & Milestone Tracker • Multi-Device Sync</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openConfigModal()" title="Firebase Config & Backup" class="glass-pill px-3 py-1.5 rounded-full text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+          <span>⚙️</span><span class="hidden sm:inline">Sync & Backup</span>
+        </button>
+        <div id="userControls" class="flex items-center gap-2">
+          <button id="authActionBtn" onclick="openAuthModal()" class="px-3.5 py-1.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-violet-600 shadow-sm hover:opacity-95 transition">
+            Sign In
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- Top KPI Metric Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="glass-card rounded-2xl p-3.5 bg-gradient-to-br from-sky-50/90 to-white/80">
+        <div class="text-xs font-semibold text-sky-700 flex items-center justify-between">
+          <span>Total Commits</span><span>📊</span>
+        </div>
+        <div id="statTotalCommits" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
+        <div id="statYearLabel" class="text-[11px] text-slate-500 mt-0.5">All logged activities</div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3.5 bg-gradient-to-br from-emerald-50/90 to-white/80">
+        <div class="text-xs font-semibold text-emerald-700 flex items-center justify-between">
+          <span>Current Streak</span><span>🔥</span>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-800 mt-1"><span id="statCurrentStreak">0</span> <span class="text-sm font-bold text-emerald-600">days</span></div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Longest: <span id="statLongestStreak" class="font-bold text-slate-700">0</span> days</div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3.5 bg-gradient-to-br from-violet-50/90 to-white/80">
+        <div class="text-xs font-semibold text-violet-700 flex items-center justify-between">
+          <span>Focus Hours</span><span>⏱️</span>
+        </div>
+        <div id="statTotalHours" class="text-2xl font-extrabold text-slate-800 mt-1">0.0h</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">This week: <span id="statWeekHours" class="font-bold text-violet-700">0.0h</span></div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3.5 bg-gradient-to-br from-amber-50/90 to-white/80">
+        <div class="text-xs font-semibold text-amber-700 flex items-center justify-between">
+          <span>Milestones</span><span>🏆</span>
+        </div>
+        <div id="statMilestones" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Active days: <span id="statActiveDays" class="font-bold text-amber-700">0</span></div>
+      </div>
+    </section>
+
+    <!-- Git-Style 365-Day Contribution Heatmap -->
+    <section class="glass-card rounded-3xl p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-800 flex items-center gap-2">
+            <span>Contribution Graph</span>
+            <span id="selectedDatePill" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 cursor-pointer" onclick="clearDateFilter()">
+              Date: All ✕
+            </span>
+          </h2>
+          <p class="text-xs text-slate-500">Tap any square to inspect that day's commits</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <select id="yearSelector" onchange="renderHeatmap()" class="glass-pill px-3 py-1 rounded-full text-xs font-bold text-slate-700 outline-none cursor-pointer">
+          </select>
+          <div class="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-white/70 px-2.5 py-1 rounded-full border border-slate-200/70">
+            <span>Less</span>
+            <span class="w-3 h-3 rounded-sm heat-0 inline-block"></span>
+            <span class="w-3 h-3 rounded-sm heat-1 inline-block"></span>
+            <span class="w-3 h-3 rounded-sm heat-2 inline-block"></span>
+            <span class="w-3 h-3 rounded-sm heat-3 inline-block"></span>
+            <span class="w-3 h-3 rounded-sm heat-4 inline-block" title="Milestone / Peak Day"></span>
+            <span>Peak</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Heatmap Grid -->
+      <div class="overflow-x-auto pb-2">
+        <div class="inline-flex flex-col min-w-max">
+          <div id="heatmapMonths" class="flex text-[10px] font-bold text-slate-400 mb-1 pl-7"></div>
+          <div class="flex gap-1.5">
+            <!-- Day Labels -->
+            <div class="flex flex-col justify-between text-[10px] font-semibold text-slate-400 py-0.5 pr-1 select-none">
+              <span>Sun</span>
+              <span>Mon</span>
+              <span>Tue</span>
+              <span>Wed</span>
+              <span>Thu</span>
+              <span>Fri</span>
+              <span>Sat</span>
+            </div>
+            <!-- Weeks Columns -->
+            <div id="heatmapGrid" class="flex gap-1"></div>
+          </div>
+        </div>
+      </div>
+      <div id="heatmapTooltip" class="mt-2 text-xs font-medium text-slate-600 bg-sky-50/80 border border-sky-100 rounded-xl px-3 py-1.5 flex items-center justify-between">
+        <span>Hover or tap any day block to preview activity intensity.</span>
+        <span class="mono text-[11px] text-sky-700 font-semibold" id="todayDateBadge"></span>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace: Quick Commit Composer + Activity Feed -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left Column: Commit Composer -->
+      <section class="lg:col-span-5 glass-card rounded-3xl p-4 sm:p-5 bg-gradient-to-b from-white/90 to-sky-50/60">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="formHeading">New Activity Commit</span>
+          </h2>
+          <button type="button" id="cancelEditBtn" onclick="resetForm()" class="hidden text-xs font-bold text-rose-600 hover:underline">
+            Cancel Edit
+          </button>
+        </div>
+
+        <form id="activityForm" onsubmit="handleCommitSubmit(event)" class="space-y-3.5">
+          <input type="hidden" id="editEntryId" value="" />
+          <input type="hidden" id="editOriginalMonth" value="" />
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Activity Title *</label>
+            <input type="text" id="actTitle" required placeholder="e.g., Built FastAPI endpoint, CVIP lecture, Chess drill..."
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-white/90 border border-sky-200 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 outline-none text-sm font-medium text-slate-800" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+              <input type="date" id="actDate" required
+                class="w-full px-3 py-2 rounded-2xl bg-white/90 border border-sky-200 focus:border-violet-500 outline-none text-xs font-semibold text-slate-700" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Duration (mins)</label>
+              <input type="number" id="actDuration" min="0" max="1440" step="5" value="45" placeholder="45"
+                class="w-full px-3 py-2 rounded-2xl bg-white/90 border border-sky-200 focus:border-violet-500 outline-none text-xs font-semibold text-slate-700" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Category Stream</label>
+            <div id="categorySelector" class="flex flex-wrap gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Effort Intensity (1–4)</label>
+              <select id="actLevel" class="w-full px-3 py-2 rounded-2xl bg-white/90 border border-sky-200 focus:border-violet-500 outline-none text-xs font-bold text-slate-700">
+                <option value="1">1 • Light (15–30m)</option>
+                <option value="2" selected>2 • Steady (45–60m)</option>
+                <option value="3">3 • Deep Work (2h+)</option>
+                <option value="4">4 • Major Milestone</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Status</label>
+              <select id="actStatus" class="w-full px-3 py-2 rounded-2xl bg-white/90 border border-sky-200 focus:border-violet-500 outline-none text-xs font-bold text-slate-700">
+                <option value="Completed">✅ Completed</option>
+                <option value="In Progress">🔄 In Progress</option>
+                <option value="Milestone">🏆 Milestone</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Key Takeaway / Notes (Optional)</label>
+            <textarea id="actNotes" rows="2" placeholder="Next step, outcome, or quick reflection..."
+              class="w-full px-3.5 py-2 rounded-2xl bg-white/90 border border-sky-200 focus:border-violet-500 outline-none text-xs font-medium text-slate-700 resize-none"></textarea>
+          </div>
+
+          <button type="submit" id="submitBtn"
+            class="w-full py-3 rounded-2xl font-extrabold text-sm text-white bg-gradient-to-r from-sky-500 via-violet-600 to-emerald-500 shadow-md hover:shadow-lg active:scale-[0.99] transition flex items-center justify-center gap-2">
+            <span>🚀</span><span id="submitBtnText">Commit Activity</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- Right Column: Filters & Timeline Feed -->
+      <section class="lg:col-span-7 space-y-3.5">
+        <!-- Filter & Search Bar -->
+        <div class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <span class="absolute left-3.5 top-2.5 text-slate-400 text-sm">🔍</span>
+              <input type="text" id="searchInput" oninput="renderFeed()" placeholder="Search commits, notes, or tags..."
+                class="w-full pl-9 pr-3.5 py-2 rounded-full bg-white/90 border border-slate-200 focus:border-sky-400 outline-none text-xs font-medium text-slate-700" />
+            </div>
+            <select id="statusFilter" onchange="renderFeed()" class="glass-pill px-3.5 py-2 rounded-full text-xs font-bold text-slate-700 outline-none cursor-pointer">
+              <option value="ALL">All Statuses</option>
+              <option value="Completed">✅ Completed</option>
+              <option value="In Progress">🔄 In Progress</option>
+              <option value="Milestone">🏆 Milestones Only</option>
+            </select>
+          </div>
+
+          <!-- Pill Category Filter Chips -->
+          <div id="filterChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Activity Commit List -->
+        <div id="commitFeed" class="space-y-3"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Firebase Auth Modal -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/30 backdrop-blur-sm p-4">
+    <div class="glass-card rounded-3xl max-w-md w-full p-6 bg-white/95 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-800">Multi-Device Sync Account</h3>
+        <button onclick="closeAuthModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Sign in with the same account on your Windows PC and Android mobile to sync your activity heatmap in real time via Firestore (<span class="mono font-semibold text-violet-700">db-ai-campus</span>).
+      </p>
+
+      <button onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-2xl bg-white border border-slate-300 hover:bg-sky-50 font-bold text-sm text-slate-800 flex items-center justify-center gap-2.5 shadow-sm transition">
+        <span class="text-base">🌐</span> Continue with Google
+      </button>
+
+      <div class="relative flex py-1 items-center">
+        <div class="flex-grow border-t border-slate-200"></div>
+        <span class="flex-shrink mx-3 text-[11px] font-bold text-slate-400 uppercase">Or Email & Password</span>
+        <div class="flex-grow border-t border-slate-200"></div>
+      </div>
+
+      <form onsubmit="handleEmailAuth(event)" class="space-y-2.5">
+        <input type="email" id="authEmail" required placeholder="your.email@rgmcet.edu.in"
+          class="w-full px-3.5 py-2.5 rounded-2xl bg-sky-50/60 border border-sky-200 text-xs font-semibold outline-none" />
+        <input type="password" id="authPassword" required minlength="6" placeholder="Password (min 6 chars)"
+          class="w-full px-3.5 py-2.5 rounded-2xl bg-sky-50/60 border border-sky-200 text-xs font-semibold outline-none" />
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="submit" data-mode="login" onclick="window._authMode='login'" class="py-2.5 rounded-2xl bg-sky-600 text-white font-bold text-xs shadow-sm">
+            Sign In
+          </button>
+          <button type="submit" data-mode="signup" onclick="window._authMode='signup'" class="py-2.5 rounded-2xl bg-violet-600 text-white font-bold text-xs shadow-sm">
+            Create Account
+          </button>
+        </div>
+      </form>
+
+      <div id="authErrorBox" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Settings / Firebase Config Override / JSON Export Modal -->
+  <div id="configModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/30 backdrop-blur-sm p-4">
+    <div class="glass-card rounded-3xl max-w-lg w-full p-6 bg-white/95 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-800">Firebase Setup & Data Backup</h3>
+        <button onclick="closeConfigModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900 space-y-1">
+        <div class="font-bold">⚠️ Check Your Firebase Keys</div>
+        <p>If your keys in the HTML file still contain masked asterisks (<span class="mono">***</span>), paste your active Firebase Web Config JSON below or directly inside the <span class="mono">&lt;script type="module"&gt;</span> block. Until valid keys are active, your commits auto-save safely in Local Offline Mode.</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Optional Runtime Firebase Config JSON Override</label>
+        <textarea id="runtimeConfigInput" rows="5" placeholder='{"apiKey":"AIza...","authDomain":"...","projectId":"...","appId":"..."}'
+          class="w-full p-3 rounded-2xl bg-slate-50 border border-slate-200 mono text-[11px] outline-none"></textarea>
+        <div class="flex gap-2 mt-2">
+          <button onclick="saveRuntimeConfig()" class="px-4 py-2 rounded-full bg-sky-600 text-white text-xs font-bold">
+            Save & Reload Firebase
+          </button>
+          <button onclick="clearRuntimeConfig()" class="px-4 py-2 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">
+            Reset Default
+          </button>
+        </div>
+      </div>
+
+      <div class="border-t border-slate-200 pt-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-extrabold text-slate-800">Portable JSON Backup</div>
+          <div class="text-[11px] text-slate-500">Export or restore all activity logs anytime</div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportJSON()" class="px-3.5 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold">
+            ⬇️ Export JSON
+          </button>
+          <label class="px-3.5 py-2 rounded-full bg-violet-100 text-violet-800 border border-violet-200 text-xs font-bold cursor-pointer">
+            ⬆️ Import JSON
+            <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      initializeFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager,
+      doc,
+      setDoc,
+      deleteField,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    // 1. Default Firebase Config (Replace masked asterisks with your live keys or use the Settings modal)
+    const defaultFirebaseConfig = {
+      apiKey: "AIzaSyBXECIZa45dq-o8Ka4G9Y1N7nll7cyli2U",
+	  authDomain: "stuattnd.firebaseapp.com",
+	  projectId: "stuattnd",
+	  storageBucket: "stuattnd.firebasestorage.app",
+	  messagingSenderId: "511533506488",
+	  appId: "1:511533506488:web:aca4de3d513915d012f94d",
+	  measurementId: "G-9PZZM5LFKX"
+    };
+
+    let firebaseConfig = defaultFirebaseConfig;
+    try {
+      const savedOverride = localStorage.getItem('atrackv_fb_override');
+      if (savedOverride) firebaseConfig = JSON.parse(savedOverride);
+    } catch (e) { console.warn("Invalid override config", e); }
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'a-trackv-app';
+    const isMaskedConfig = JSON.stringify(firebaseConfig).includes('***');
+
+    // Categories tailored to your workflow
+    const CATEGORIES = [
+      { id: 'Academic & Teaching', icon: '🎓', pill: 'bg-sky-100 text-sky-800 border-sky-200', active: 'bg-sky-600 text-white border-sky-600' },
+      { id: 'Dev & AI Projects', icon: '💻', pill: 'bg-violet-100 text-violet-800 border-violet-200', active: 'bg-violet-600 text-white border-violet-600' },
+      { id: 'Data Eng & Freelance', icon: '❄️', pill: 'bg-cyan-100 text-cyan-800 border-cyan-200', active: 'bg-cyan-600 text-white border-cyan-600' },
+      { id: 'Trading & Finance', icon: '📈', pill: 'bg-emerald-100 text-emerald-800 border-emerald-200', active: 'bg-emerald-600 text-white border-emerald-600' },
+      { id: 'Family & Chess', icon: '♟️', pill: 'bg-amber-100 text-amber-800 border-amber-200', active: 'bg-amber-600 text-white border-amber-600' },
+      { id: 'Health & Routine', icon: '🌿', pill: 'bg-pink-100 text-pink-800 border-pink-200', active: 'bg-pink-600 text-white border-pink-600' }
+    ];
+
+    // App State
+    let app = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubscribeMonths = null;
+
+    let selectedCategoryInput = CATEGORIES[0].id;
+    let activeCategoryFilter = 'ALL';
+    let selectedDateFilter = null;
+    let activitiesMap = {}; // { id: { id, title, date, category, level, durationMins, status, notes, updatedAt } }
+
+    // Date Helpers (Local IST-safe YYYY-MM-DD)
+    function getLocalTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now - offset).toISOString().slice(0, 10);
+    }
+
+    function updateSyncBadge(text, type = 'warn') {
+      const badge = document.getElementById('syncBadge');
+      badge.textContent = text;
+      badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full border ';
+      if (type === 'online') badge.className += 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      else if (type === 'local') badge.className += 'bg-sky-100 text-sky-800 border-sky-200';
+      else badge.className += 'bg-amber-100 text-amber-800 border-amber-200';
+    }
+
+    // Initialize UI Controls
+    function initStaticUI() {
+      const today = getLocalTodayISO();
+      document.getElementById('actDate').value = today;
+      document.getElementById('todayDateBadge').textContent = `Today: ${today}`;
+
+      // Year selector
+      const currentYear = new Date().getFullYear();
+      const yearSel = document.getElementById('yearSelector');
+      [currentYear, currentYear - 1, currentYear - 2].forEach(yr => {
+        const opt = document.createElement('option');
+        opt.value = yr;
+        opt.textContent = `${yr} Graph`;
+        yearSel.appendChild(opt);
+      });
+
+      renderCategoryPills();
+      renderFilterChips();
+      loadLocalCache();
+      renderAll();
+    }
+
+    function renderCategoryPills() {
+      const container = document.getElementById('categorySelector');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const isSelected = cat.id === selectedCategoryInput;
+        return `
+          <button type="button" onclick="selectFormCategory('${cat.id}')"
+            class="px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${isSelected ? cat.active + ' shadow-sm' : cat.pill}">
+            <span>${cat.icon}</span><span>${cat.id}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    window.selectFormCategory = function(catId) {
+      selectedCategoryInput = catId;
+      renderCategoryPills();
+    };
+
+    function renderFilterChips() {
+      const container = document.getElementById('filterChips');
+      const allChip = `
+        <button onclick="setCategoryFilter('ALL')"
+          class="px-3 py-1 rounded-full text-xs font-bold border transition ${activeCategoryFilter === 'ALL' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white/80 text-slate-600 border-slate-200'}">
+          All Streams
+        </button>
+      `;
+      const catChips = CATEGORIES.map(cat => {
+        const isActive = activeCategoryFilter === cat.id;
+        return `
+          <button onclick="setCategoryFilter('${cat.id}')"
+            class="px-3 py-1 rounded-full text-xs font-bold border transition flex items-center gap-1 ${isActive ? cat.active : 'bg-white/80 text-slate-700 border-slate-200 hover:bg-white'}">
+            <span>${cat.icon}</span><span>${cat.id.split(' ')[0]}</span>
+          </button>
+        `;
+      }).join('');
+      container.innerHTML = allChip + catChips;
+    }
+
+    window.setCategoryFilter = function(catId) {
+      activeCategoryFilter = catId;
+      renderFilterChips();
+      renderFeed();
+    };
+
+    // Local Storage Fallback & Instant Boot Cache
+    function getStorageKey() {
+      return `atrackv_data_${appId}_${currentUser ? currentUser.uid : 'local_offline'}`;
+    }
+
+    function loadLocalCache() {
+      try {
+        const raw = localStorage.getItem(getStorageKey());
+        activitiesMap = raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        activitiesMap = {};
+      }
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(getStorageKey(), JSON.stringify(activitiesMap));
+      } catch (e) { console.warn("LocalStorage full", e); }
+    }
+
+    // Initialize Firebase Safely
+    async function initFirebase() {
+      if (isMaskedConfig) {
+        updateSyncBadge('Local Mode (Add Keys to Sync)', 'local');
+        return;
+      }
+
+      try {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = initializeFirestore(app, {
+          localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+        }, 'db-ai-campus');
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          updateAuthUI();
+          if (user) {
+            updateSyncBadge('Cloud Synced • db-ai-campus', 'online');
+            subscribeToUserMonths(user.uid);
+          } else {
+            if (unsubscribeMonths) unsubscribeMonths();
+            updateSyncBadge('Signed Out • Local Mode', 'local');
+            loadLocalCache();
+            renderAll();
+          }
+        });
+      } catch (err) {
+        console.error("Firebase init failed:", err);
+        updateSyncBadge('Offline / Config Error', 'warn');
+      }
+    }
+
+    function updateAuthUI() {
+      const container = document.getElementById('userControls');
+      if (currentUser) {
+        const label = currentUser.displayName || currentUser.email?.split('@')[0] || 'User';
+        container.innerHTML = `
+          <span class="hidden md:inline text-xs font-bold text-slate-700 bg-white/80 px-3 py-1.5 rounded-full border border-slate-200">
+            👤 ${label}
+          </span>
+          <button onclick="handleSignOut()" class="px-3 py-1.5 rounded-full text-xs font-bold text-rose-700 bg-rose-100 border border-rose-200 hover:bg-rose-200 transition">
+            Sign Out
+          </button>
+        `;
+      } else {
+        container.innerHTML = `
+          <button onclick="openAuthModal()" class="px-3.5 py-1.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-violet-600 shadow-sm hover:opacity-95 transition">
+            Sign In
+          </button>
+        `;
+      }
+    }
+
+    // Real-Time Firestore Listener (Monthly Bucket Documents)
+    function subscribeToUserMonths(uid) {
+      if (unsubscribeMonths) unsubscribeMonths();
+      const monthsColRef = collection(db, 'artifacts', appId, 'users', uid, 'activity_months');
+
+      unsubscribeMonths = onSnapshot(monthsColRef, (snapshot) => {
+        const merged = {};
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data();
+          if (data && data.entries) {
+            Object.entries(data.entries).forEach(([entryId, entryObj]) => {
+              if (entryObj && entryObj.date) {
+                merged[entryId] = { ...entryObj, id: entryId };
+              }
+            });
+          }
+        });
+        activitiesMap = merged;
+        saveLocalCache();
+        renderAll();
+      }, (error) => {
+        console.error("Firestore snapshot error:", error);
+        updateSyncBadge('Offline Cache Active', 'warn');
+      });
+    }
+
+    // Create / Update Activity Commit
+    window.handleCommitSubmit = async function(e) {
+      e.preventDefault();
+      const title = document.getElementById('actTitle').value.trim();
+      const date = document.getElementById('actDate').value;
+      const durationMins = parseInt(document.getElementById('actDuration').value || '0', 10);
+      const level = parseInt(document.getElementById('actLevel').value, 10);
+      const status = document.getElementById('actStatus').value;
+      const notes = document.getElementById('actNotes').value.trim();
+      const editId = document.getElementById('editEntryId').value;
+      const originalMonth = document.getElementById('editOriginalMonth').value;
+
+      if (!title || !date) return;
+
+      const id = editId || `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const monthKey = date.slice(0, 7); // YYYY-MM
+
+      const entryData = {
+        id,
+        title,
+        date,
+        category: selectedCategoryInput,
+        level: status === 'Milestone' ? 4 : level,
+        durationMins: isNaN(durationMins) ? 0 : durationMins,
+        status,
+        notes,
+        updatedAt: Date.now()
+      };
+
+      // Optimistic local update
+      activitiesMap[id] = entryData;
+      saveLocalCache();
+      renderAll();
+      resetForm();
+
+      // Sync to Firestore if signed in
+      if (db && currentUser) {
+        try {
+          // If edited and moved to a different month, remove from old month bucket
+          if (editId && originalMonth && originalMonth !== monthKey) {
+            const oldMonthRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'activity_months', originalMonth);
+            await setDoc(oldMonthRef, { entries: { [id]: deleteField() } }, { merge: true });
+          }
+          const monthDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'activity_months', monthKey);
+          await setDoc(monthDocRef, {
+            month: monthKey,
+            updatedAt: Date.now(),
+            entries: { [id]: entryData }
+          }, { merge: true });
+        } catch (err) {
+          console.error("Cloud write failed (saved locally):", err);
+          updateSyncBadge('Queued Offline', 'warn');
+        }
+      }
+    };
+
+    window.editActivity = function(id) {
+      const item = activitiesMap[id];
+      if (!item) return;
+      document.getElementById('editEntryId').value = item.id;
+      document.getElementById('editOriginalMonth').value = item.date.slice(0, 7);
+      document.getElementById('actTitle').value = item.title;
+      document.getElementById('actDate').value = item.date;
+      document.getElementById('actDuration').value = item.durationMins || 0;
+      document.getElementById('actLevel').value = item.level || 2;
+      document.getElementById('actStatus').value = item.status || 'Completed';
+      document.getElementById('actNotes').value = item.notes || '';
+      selectedCategoryInput = item.category || CATEGORIES[0].id;
+      renderCategoryPills();
+
+      document.getElementById('formHeading').textContent = 'Edit Activity Commit';
+      document.getElementById('submitBtnText').textContent = 'Update Commit';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.deleteActivity = async function(id) {
+      const item = activitiesMap[id];
+      if (!item || !confirm(`Delete "${item.title}"?`)) return;
+
+      const monthKey = item.date.slice(0, 7);
+      delete activitiesMap[id];
+      saveLocalCache();
+      renderAll();
+
+      if (db && currentUser) {
+        try {
+          const monthDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'activity_months', monthKey);
+          await setDoc(monthDocRef, {
+            entries: { [id]: deleteField() }
+          }, { merge: true });
+        } catch (err) {
+          console.error("Cloud delete failed:", err);
+        }
+      }
+    };
+
+    window.resetForm = function() {
+      document.getElementById('activityForm').reset();
+      document.getElementById('editEntryId').value = '';
+      document.getElementById('editOriginalMonth').value = '';
+      document.getElementById('actDate').value = getLocalTodayISO();
+      document.getElementById('actDuration').value = 45;
+      document.getElementById('actLevel').value = 2;
+      document.getElementById('formHeading').textContent = 'New Activity Commit';
+      document.getElementById('submitBtnText').textContent = 'Commit Activity';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    };
+
+    // Render Everything
+    function renderAll() {
+      computeStats();
+      renderHeatmap();
+      renderFeed();
+    }
+
+    function computeStats() {
+      const entries = Object.values(activitiesMap);
+      document.getElementById('statTotalCommits').textContent = entries.length;
+
+      let totalMins = 0;
+      let weekMins = 0;
+      let milestones = 0;
+      const daySet = new Set();
+
+      const now = new Date();
+      const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+      const sevenDaysAgoISO = new Date(sevenDaysAgo - sevenDaysAgo.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+      entries.forEach(item => {
+        totalMins += (item.durationMins || 0);
+        if (item.date >= sevenDaysAgoISO) weekMins += (item.durationMins || 0);
+        if (item.status === 'Milestone' || item.level === 4) milestones++;
+        daySet.add(item.date);
+      });
+
+      document.getElementById('statTotalHours').textContent = `${(totalMins / 60).toFixed(1)}h`;
+      document.getElementById('statWeekHours').textContent = `${(weekMins / 60).toFixed(1)}h`;
+      document.getElementById('statMilestones').textContent = milestones;
+      document.getElementById('statActiveDays').textContent = daySet.size;
+
+      // Calculate Current & Longest Streak
+      const sortedDays = Array.from(daySet).sort();
+      let longest = 0;
+      let running = 0;
+      let prevTime = null;
+
+      sortedDays.forEach(dStr => {
+        const t = new Date(dStr + 'T00:00:00').getTime();
+        if (prevTime !== null && (t - prevTime) === 86400000) {
+          running++;
+        } else {
+          running = 1;
+        }
+        if (running > longest) longest = running;
+        prevTime = t;
+      });
+
+      // Current streak (includes today or yesterday)
+      let currentStreak = 0;
+      const todayISO = getLocalTodayISO();
+      const yestDate = new Date(Date.now() - 86400000);
+      const yestISO = new Date(yestDate - yestDate.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+      if (daySet.has(todayISO) || daySet.has(yestISO)) {
+        let cursor = new Date((daySet.has(todayISO) ? todayISO : yestISO) + 'T00:00:00');
+        while (true) {
+          const cISO = new Date(cursor - cursor.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+          if (daySet.has(cISO)) {
+            currentStreak++;
+            cursor = new Date(cursor.getTime() - 86400000);
+          } else {
+            break;
+          }
+        }
+      }
+
+      document.getElementById('statCurrentStreak').textContent = currentStreak;
+      document.getElementById('statLongestStreak').textContent = longest;
+    }
+
+    // Build Git-Style 53-Week Contribution Matrix
+    window.renderHeatmap = function() {
+      const year = parseInt(document.getElementById('yearSelector').value, 10);
+      const entries = Object.values(activitiesMap);
+
+      // Aggregate per day: { 'YYYY-MM-DD': { count, maxLevel, totalMins, hasMilestone } }
+      const dailyMap = {};
+      entries.forEach(item => {
+        if (!item.date.startsWith(String(year))) return;
+        if (!dailyMap[item.date]) {
+          dailyMap[item.date] = { count: 0, maxLevel: 0, totalMins: 0, hasMilestone: false };
+        }
+        const d = dailyMap[item.date];
+        d.count += 1;
+        d.totalMins += (item.durationMins || 0);
+        if (item.level > d.maxLevel) d.maxLevel = item.level;
+        if (item.status === 'Milestone' || item.level === 4) d.hasMilestone = true;
+      });
+
+      const jan1 = new Date(year, 0, 1);
+      const dec31 = new Date(year, 11, 31);
+      const startSunday = new Date(jan1);
+      startSunday.setDate(jan1.getDate() - jan1.getDay());
+
+      const gridEl = document.getElementById('heatmapGrid');
+      const monthsEl = document.getElementById('heatmapMonths');
+      gridEl.innerHTML = '';
+      monthsEl.innerHTML = '';
+
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      let lastMonthShown = -1;
+      let cursor = new Date(startSunday);
+
+      while (cursor <= dec31) {
+        const weekCol = document.createElement('div');
+        weekCol.className = 'flex flex-col gap-1';
+
+        // Month Header label alignment
+        const monthHeader = document.createElement('div');
+        monthHeader.className = 'w-[13px] text-[10px] font-bold text-slate-400';
+        const firstInYearOfWeek = new Date(cursor);
+        for (let i = 0; i < 7; i++) {
+          const check = new Date(cursor.getTime() + i * 86400000);
+          if (check.getFullYear() === year && check.getDate() <= 7 && check.getMonth() !== lastMonthShown) {
+            monthHeader.textContent = monthNames[check.getMonth()];
+            lastMonthShown = check.getMonth();
+            break;
+          }
+        }
+        monthsEl.appendChild(monthHeader);
+
+        for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek++) {
+          const cell = document.createElement('div');
+          const iso = new Date(cursor - cursor.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+          if (cursor.getFullYear() !== year) {
+            cell.className = 'w-[13px] h-[13px] opacity-0 pointer-events-none';
+          } else {
+            const info = dailyMap[iso];
+            let heatClass = 'heat-0';
+            if (info) {
+              if (info.hasMilestone || info.count >= 4 || info.totalMins >= 180) heatClass = 'heat-4';
+              else if (info.maxLevel === 3 || info.count === 3 || info.totalMins >= 110) heatClass = 'heat-3';
+              else if (info.maxLevel === 2 || info.count === 2 || info.totalMins >= 45) heatClass = 'heat-2';
+              else heatClass = 'heat-1';
+            }
+
+            const isSelected = selectedDateFilter === iso ? 'selected-day' : '';
+            cell.className = `heat-cell ${heatClass} ${isSelected}`;
+            const summaryText = info
+              ? `${iso}: ${info.count} commit(s) • ${(info.totalMins / 60).toFixed(1)} hrs`
+              : `${iso}: No commits logged`;
+            cell.title = summaryText;
+
+            cell.addEventListener('mouseenter', () => {
+              document.getElementById('heatmapTooltip').firstElementChild.textContent = summaryText;
+            });
+            cell.addEventListener('click', () => toggleDateFilter(iso));
+          }
+
+          weekCol.appendChild(cell);
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        gridEl.appendChild(weekCol);
+      }
+    };
+
+    window.toggleDateFilter = function(isoDate) {
+      selectedDateFilter = (selectedDateFilter === isoDate) ? null : isoDate;
+      const pill = document.getElementById('selectedDatePill');
+      if (selectedDateFilter) {
+        pill.textContent = `Date: ${selectedDateFilter} ✕`;
+        pill.classList.remove('hidden');
+      } else {
+        pill.classList.add('hidden');
+      }
+      renderHeatmap();
+      renderFeed();
+    };
+
+    window.clearDateFilter = function() {
+      selectedDateFilter = null;
+      document.getElementById('selectedDatePill').classList.add('hidden');
+      renderHeatmap();
+      renderFeed();
+    };
+
+    // Render Activity Commit Feed
+    window.renderFeed = function() {
+      const feedEl = document.getElementById('commitFeed');
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+      const statusFilter = document.getElementById('statusFilter').value;
+
+      let list = Object.values(activitiesMap);
+
+      if (selectedDateFilter) {
+        list = list.filter(item => item.date === selectedDateFilter);
+      }
+      if (activeCategoryFilter !== 'ALL') {
+        list = list.filter(item => item.category === activeCategoryFilter);
+      }
+      if (statusFilter !== 'ALL') {
+        list = list.filter(item => item.status === statusFilter);
+      }
+      if (query) {
+        list = list.filter(item =>
+          item.title.toLowerCase().includes(query) ||
+          (item.notes && item.notes.toLowerCase().includes(query)) ||
+          item.category.toLowerCase().includes(query)
+        );
+      }
+
+      // Sort newest date first, then updatedAt descending
+      list.sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+
+      if (list.length === 0) {
+        feedEl.innerHTML = `
+          <div class="glass-card rounded-3xl p-8 text-center space-y-2">
+            <div class="text-3xl">🌱</div>
+            <div class="text-sm font-extrabold text-slate-700">No activity commits match this view</div>
+            <p class="text-xs text-slate-500">Log a new commit on the left or clear your active date/category filter.</p>
+          </div>
+        `;
+        return;
+      }
+
+      feedEl.innerHTML = list.map(item => {
+        const catMeta = CATEGORIES.find(c => c.id === item.category) || CATEGORIES[0];
+        const statusBadge = item.status === 'Milestone'
+          ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 border border-violet-200">🏆 Milestone</span>'
+          : item.status === 'In Progress'
+          ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">🔄 In Progress</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">✅ Completed</span>';
+
+        const levelDots = '●'.repeat(item.level || 1) + '○'.repeat(4 - (item.level || 1));
+
+        return `
+          <article class="glass-card rounded-3xl p-4 hover:bg-white/90 transition">
+            <div class="flex items-start justify-between gap-3">
+              <div class="space-y-1.5 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    📅 ${item.date}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${catMeta.pill}">
+                    ${catMeta.icon} ${item.category}
+                  </span>
+                  ${statusBadge}
+                </div>
+
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-800 leading-snug">
+                  ${escapeHTML(item.title)}
+                </h3>
+
+                ${item.notes ? `<p class="text-xs text-slate-600 leading-relaxed bg-white/60 rounded-xl p-2.5 border border-slate-100">${escapeHTML(item.notes)}</p>` : ''}
+
+                <div class="flex items-center gap-3 pt-1 text-[11px] font-semibold text-slate-500">
+                  <span>⏱️ ${item.durationMins || 0} mins</span>
+                  <span class="text-violet-600" title="Effort Intensity ${item.level}/4">Intensity: ${levelDots}</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <button onclick="editActivity('${item.id}')" title="Edit Commit"
+                  class="w-8 h-8 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs flex items-center justify-center transition">
+                  ✏️
+                </button>
+                <button onclick="deleteActivity('${item.id}')" title="Delete Commit"
+                  class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs flex items-center justify-center transition">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    };
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Auth Modal Handlers
+    window.openAuthModal = () => {
+      if (isMaskedConfig) {
+        alert("Please enter your active Firebase Web Config keys in Settings (⚙️) first so Google/Email sign-in can connect.");
+        openConfigModal();
+        return;
+      }
+      document.getElementById('authModal').classList.remove('hidden');
+      document.getElementById('authModal').classList.add('flex');
+    };
+    window.closeAuthModal = () => {
+      document.getElementById('authModal').classList.add('hidden');
+      document.getElementById('authModal').classList.remove('flex');
+    };
+
+    window.signInWithGoogle = async () => {
+      const errBox = document.getElementById('authErrorBox');
+      errBox.classList.add('hidden');
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+        closeAuthModal();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    };
+
+    window.handleEmailAuth = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      const pass = document.getElementById('authPassword').value;
+      const errBox = document.getElementById('authErrorBox');
+      errBox.classList.add('hidden');
+      try {
+        if (window._authMode === 'signup') {
+          await createUserWithEmailAndPassword(auth, email, pass);
+        } else {
+          await signInWithEmailAndPassword(auth, email, pass);
+        }
+        closeAuthModal();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    };
+
+    window.handleSignOut = async () => {
+      if (auth) await signOut(auth);
+    };
+
+    // Config & JSON Backup Handlers
+    window.openConfigModal = () => {
+      const saved = localStorage.getItem('atrackv_fb_override');
+      if (saved) document.getElementById('runtimeConfigInput').value = saved;
+      document.getElementById('configModal').classList.remove('hidden');
+      document.getElementById('configModal').classList.add('flex');
+    };
+    window.closeConfigModal = () => {
+      document.getElementById('configModal').classList.add('hidden');
+      document.getElementById('configModal').classList.remove('flex');
+    };
+
+    window.saveRuntimeConfig = () => {
+      const raw = document.getElementById('runtimeConfigInput').value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) throw new Error("Missing apiKey or projectId");
+        localStorage.setItem('atrackv_fb_override', JSON.stringify(parsed));
+        location.reload();
+      } catch (e) {
+        alert("Invalid JSON config: " + e.message);
+      }
+    };
+
+    window.clearRuntimeConfig = () => {
+      localStorage.removeItem('atrackv_fb_override');
+      location.reload();
+    };
+
+    window.exportJSON = () => {
+      const blob = new Blob([JSON.stringify(activitiesMap, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `activity-pulse-backup-${getLocalTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    window.importJSON = (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          activitiesMap = { ...activitiesMap, ...imported };
+          saveLocalCache();
+          renderAll();
+          alert(`Imported ${Object.keys(imported).length} activity commits!`);
+        } catch (err) {
+          alert("Invalid JSON file: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    // Boot
+    initStaticUI();
+    initFirebase();
+  </script>
+</body>
+</html>
