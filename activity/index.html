@@ -367,7 +367,7 @@
 
       <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900 space-y-1">
         <div class="font-bold">⚠️ Check Your Firebase Keys</div>
-        <p>If your keys in the HTML file still contain masked asterisks (<span class="mono">***</span>), paste your active Firebase Web Config JSON below or directly inside the <span class="mono">&lt;script type="module"&gt;</span> block. Until valid keys are active, your commits auto-save safely in Local Offline Mode.</p>
+        <p>If your keys in the HTML file still contain masked asterisks (<span class="mono">***</span>), replace them directly inside the <span class="mono">&lt;script type="module"&gt;</span> block before hosting across devices.</p>
       </div>
 
       <div>
@@ -419,12 +419,13 @@
       persistentMultipleTabManager,
       doc,
       setDoc,
+      getDocsFromServer,
       deleteField,
       onSnapshot,
       collection
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-    // 1. Default Firebase Config (Replace masked asterisks with your live keys or use the Settings modal)
+    // 1. Default Firebase Config (Replace masked asterisks with your live keys before launching)
     const defaultFirebaseConfig = {
       apiKey: "AIzaSyBXECIZa45dq-o8Ka4G9Y1N7nll7cyli2U",
 	  authDomain: "stuattnd.firebaseapp.com",
@@ -568,6 +569,44 @@
       } catch (e) { console.warn("LocalStorage full", e); }
     }
 
+    // Helper: push any trapped local_offline commits to Firestore after login
+    async function migrateLocalOfflineToCloud(uid) {
+      const offlineKey = `atrackv_data_${appId}_local_offline`;
+      const raw = localStorage.getItem(offlineKey);
+      if (!raw) return;
+
+      let offlineMap = {};
+      try { offlineMap = JSON.parse(raw); } catch (e) { return; }
+      const entries = Object.values(offlineMap);
+      if (entries.length === 0) return;
+
+      // Group by YYYY-MM
+      const byMonth = {};
+      entries.forEach(item => {
+        if (!item || !item.date) return;
+        const mKey = item.date.slice(0, 7);
+        if (!byMonth[mKey]) byMonth[mKey] = {};
+        byMonth[mKey][item.id] = item;
+      });
+
+      try {
+        for (const [monthKey, monthEntries] of Object.entries(byMonth)) {
+          const monthDocRef = doc(db, 'artifacts', appId, 'users', uid, 'activity_months', monthKey);
+          await setDoc(monthDocRef, {
+            month: monthKey,
+            updatedAt: Date.now(),
+            entries: monthEntries
+          }, { merge: true });
+        }
+        // Clear offline bucket only after confirmed cloud upload
+        localStorage.removeItem(offlineKey);
+        console.log(`✅ Migrated ${entries.length} local commit(s) to cloud.`);
+      } catch (err) {
+        console.error("❌ Migration failed:", err);
+        alert("Cloud migration failed: " + err.message);
+      }
+    }
+
     // Initialize Firebase Safely
     async function initFirebase() {
       if (isMaskedConfig) {
@@ -586,7 +625,6 @@
           currentUser = user;
           updateAuthUI();
           if (user) {
-            updateSyncBadge('Cloud Synced • db-ai-campus', 'online');
             subscribeToUserMonths(user.uid);
           } else {
             if (unsubscribeMonths) unsubscribeMonths();
@@ -622,12 +660,46 @@
       }
     }
 
-    // Real-Time Firestore Listener (Monthly Bucket Documents)
-    function subscribeToUserMonths(uid) {
+    // Updated Real-Time Firestore Listener with explicit server fetch + error visibility
+    async function subscribeToUserMonths(uid) {
       if (unsubscribeMonths) unsubscribeMonths();
       const monthsColRef = collection(db, 'artifacts', appId, 'users', uid, 'activity_months');
 
+      // 1. Force a fresh server fetch first on new devices (bypasses empty local cache)
+      try {
+        updateSyncBadge('Syncing from cloud...', 'warn');
+        await migrateLocalOfflineToCloud(uid);
+
+        const serverSnap = await getDocsFromServer(monthsColRef);
+        const merged = {};
+        serverSnap.forEach((docSnap) => {
+          const data = docSnap.data();
+          if (data && data.entries) {
+            Object.entries(data.entries).forEach(([entryId, entryObj]) => {
+              if (entryObj && entryObj.date) {
+                merged[entryId] = { ...entryObj, id: entryId };
+              }
+            });
+          }
+        });
+        activitiesMap = merged;
+        saveLocalCache();
+        renderAll();
+        updateSyncBadge(`Cloud Synced (${Object.keys(merged).length})`, 'online');
+      } catch (err) {
+        console.error("Initial server fetch failed:", err);
+        updateSyncBadge(`Sync Error: ${err.code || 'check rules'}`, 'warn');
+        // Fall back to user-specific local cache so UI stays usable
+        loadLocalCache();
+        renderAll();
+      }
+
+      // 2. Attach live listener for real-time cross-device updates
       unsubscribeMonths = onSnapshot(monthsColRef, (snapshot) => {
+        // Ignore empty initial cache-only snapshot if we already have data
+        if (snapshot.metadata.fromCache && snapshot.empty && Object.keys(activitiesMap).length > 0) {
+          return;
+        }
         const merged = {};
         snapshot.forEach((docSnap) => {
           const data = docSnap.data();
@@ -642,9 +714,13 @@
         activitiesMap = merged;
         saveLocalCache();
         renderAll();
+        updateSyncBadge(
+          snapshot.metadata.fromCache ? 'Offline Cache' : `Cloud Synced (${Object.keys(merged).length})`,
+          snapshot.metadata.fromCache ? 'warn' : 'online'
+        );
       }, (error) => {
-        console.error("Firestore snapshot error:", error);
-        updateSyncBadge('Offline Cache Active', 'warn');
+        console.error("Firestore onSnapshot error:", error);
+        updateSyncBadge(`Rule/Net Error: ${error.code}`, 'warn');
       });
     }
 
@@ -686,7 +762,6 @@
       // Sync to Firestore if signed in
       if (db && currentUser) {
         try {
-          // If edited and moved to a different month, remove from old month bucket
           if (editId && originalMonth && originalMonth !== monthKey) {
             const oldMonthRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'activity_months', originalMonth);
             await setDoc(oldMonthRef, { entries: { [id]: deleteField() } }, { merge: true });
@@ -697,9 +772,10 @@
             updatedAt: Date.now(),
             entries: { [id]: entryData }
           }, { merge: true });
+          updateSyncBadge(`Cloud Synced (${Object.keys(activitiesMap).length})`, 'online');
         } catch (err) {
           console.error("Cloud write failed (saved locally):", err);
-          updateSyncBadge('Queued Offline', 'warn');
+          updateSyncBadge(`Write Error: ${err.code || 'offline'}`, 'warn');
         }
       }
     };
@@ -741,6 +817,7 @@
           }, { merge: true });
         } catch (err) {
           console.error("Cloud delete failed:", err);
+          updateSyncBadge(`Delete Error: ${err.code || 'offline'}`, 'warn');
         }
       }
     };
@@ -834,7 +911,6 @@
       const year = parseInt(document.getElementById('yearSelector').value, 10);
       const entries = Object.values(activitiesMap);
 
-      // Aggregate per day: { 'YYYY-MM-DD': { count, maxLevel, totalMins, hasMilestone } }
       const dailyMap = {};
       entries.forEach(item => {
         if (!item.date.startsWith(String(year))) return;
@@ -866,10 +942,8 @@
         const weekCol = document.createElement('div');
         weekCol.className = 'flex flex-col gap-1';
 
-        // Month Header label alignment
         const monthHeader = document.createElement('div');
         monthHeader.className = 'w-[13px] text-[10px] font-bold text-slate-400';
-        const firstInYearOfWeek = new Date(cursor);
         for (let i = 0; i < 7; i++) {
           const check = new Date(cursor.getTime() + i * 86400000);
           if (check.getFullYear() === year && check.getDate() <= 7 && check.getMonth() !== lastMonthShown) {
@@ -961,7 +1035,6 @@
         );
       }
 
-      // Sort newest date first, then updatedAt descending
       list.sort((a, b) => {
         if (a.date !== b.date) return b.date.localeCompare(a.date);
         return (b.updatedAt || 0) - (a.updatedAt || 0);
