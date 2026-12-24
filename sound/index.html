@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EchoGuard Attendance — Ultrasonic Acoustic Presence & Voice-Locked Token System</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --bg-panel: #111827;
+    --bg-panel-2: #0f1623;
+    --border: #1f2937;
+    --border-bright: #334155;
+    --text: #e2e8f0;
+    --text-dim: #94a3b8;
+    --text-muted: #64748b;
+    --cyan: #06b6d4;
+    --cyan-glow: rgba(6, 182, 212, 0.25);
+    --emerald: #10b981;
+    --emerald-glow: rgba(16, 185, 129, 0.25);
+    --amber: #f59e0b;
+    --amber-glow: rgba(245, 158, 11, 0.22);
+    --rose: #f43f5e;
+    --rose-glow: rgba(244, 63, 94, 0.22);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(6, 182, 212, 0.08), transparent 40%),
+      radial-gradient(circle at 85% 10%, rgba(16, 185, 129, 0.06), transparent 40%);
+  }
+
+  .container {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 20px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgba(6, 182, 212, 0.14);
+    border: 1px solid rgba(6, 182, 212, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 0 18px var(--cyan-glow);
+  }
+
+  .brand h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #f8fafc;
+  }
+
+  .brand p {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+  }
+
+  .status-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .pill {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border-bright);
+    color: var(--text-dim);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-muted);
+  }
+  .pill.active-cyan { border-color: var(--cyan); color: #cffafe; }
+  .pill.active-cyan .dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .pill.active-emerald { border-color: var(--emerald); color: #d1fae5; }
+  .pill.active-emerald .dot { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+  .pill.active-amber { border-color: var(--amber); color: #fef3c7; }
+  .pill.active-amber .dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  /* Mode Switcher */
+  .mode-bar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    padding: 6px;
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+  }
+
+  .mode-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .mode-btn:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .mode-btn.active-tx {
+    background: rgba(6, 182, 212, 0.14);
+    border-color: rgba(6, 182, 212, 0.55);
+    color: #ecfeff;
+    box-shadow: 0 0 18px var(--cyan-glow);
+  }
+
+  .mode-btn.active-rx {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.55);
+    color: #ecfdf5;
+    box-shadow: 0 0 18px var(--emerald-glow);
+  }
+
+  /* Grid Layout */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  @media (min-width: 900px) {
+    .grid-2 {
+      grid-template-columns: 1.05fr 0.95fr;
+    }
+  }
+
+  .card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+
+  .grid-2 .card {
+    margin-bottom: 0;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #f1f5f9;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-sub {
+    font-size: 0.74rem;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+  }
+
+  /* Form controls & Buttons */
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+    width: 100%;
+  }
+
+  label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  input[type="text"],
+  select,
+  textarea {
+    width: 100%;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input[type="text"]:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--cyan);
+  }
+
+  textarea {
+    min-height: 78px;
+    resize: vertical;
+    word-break: break-all;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+
+  .btn {
+    border: 1px solid var(--border-bright);
+    background: var(--bg-panel-2);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .btn:hover:not(:disabled) {
+    border-color: #475569;
+    background: #1e293b;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-cyan {
+    background: rgba(6, 182, 212, 0.18);
+    border-color: var(--cyan);
+    color: #ecfeff;
+  }
+  .btn-cyan:hover:not(:disabled) {
+    background: rgba(6, 182, 212, 0.3);
+    box-shadow: 0 0 16px var(--cyan-glow);
+  }
+
+  .btn-emerald {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: var(--emerald);
+    color: #ecfdf5;
+  }
+  .btn-emerald:hover:not(:disabled) {
+    background: rgba(16, 185, 129, 0.3);
+    box-shadow: 0 0 16px var(--emerald-glow);
+  }
+
+  .btn-amber {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: var(--amber);
+    color: #fef3c7;
+  }
+
+  .btn-rose {
+    background: rgba(244, 63, 94, 0.18);
+    border-color: var(--rose);
+    color: #ffe4e6;
+  }
+
+  /* Metrics grid */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  @media (min-width: 600px) {
+    .metrics {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
+  .metric {
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+  }
+
+  .metric-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .metric-value {
+    font-family: var(--font-mono);
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #f8fafc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .metric-value.cyan { color: var(--cyan); }
+  .metric-value.emerald { color: var(--emerald); }
+  .metric-value.amber { color: var(--amber); }
+  .metric-value.rose { color: var(--rose); }
+
+  /* Progress bars */
+  .progress-wrap {
+    width: 100%;
+    height: 8px;
+    background: #0b1120;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    transition: width 0.2s linear;
+  }
+
+  .progress-bar.amber {
+    background: var(--amber);
+  }
+
+  /* Token Display */
+  .token-box {
+    background: #060911;
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+
+  .token-hex {
+    font-family: var(--font-mono);
+    font-size: 1.8rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: var(--cyan);
+    text-shadow: 0 0 18px var(--cyan-glow);
+  }
+
+  .token-meta {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  /* Canvases */
+  .viz-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .canvas-box {
+    position: relative;
+    background: #05080f;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .canvas-label {
+    position: absolute;
+    top: 6px;
+    left: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    background: rgba(10, 14, 23, 0.78);
+    padding: 2px 7px;
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 150px;
+  }
+
+  /* Status Banner RX */
+  .rx-banner {
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-bright);
+    background: var(--bg-panel-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    transition: all 0.2s ease;
+  }
+
+  .rx-banner.sync {
+    border-color: var(--amber);
+    background: rgba(245, 158, 11, 0.1);
+    box-shadow: 0 0 18px var(--amber-glow);
+  }
+
+  .rx-banner.verified {
+    border-color: var(--emerald);
+    background: rgba(16, 185, 129, 0.12);
+    box-shadow: 0 0 20px var(--emerald-glow);
+  }
+
+  .rx-banner.invalid {
+    border-color: var(--rose);
+    background: rgba(244, 63, 94, 0.1);
+    box-shadow: 0 0 18px var(--rose-glow);
+  }
+
+  .rx-status-title {
+    font-weight: 700;
+    font-size: 1rem;
+  }
+
+  .rx-status-desc {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+  }
+
+  /* Table / Log */
+  .log-wrap {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #060911;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    background: #0f1623;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 20px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0f172a;
+    border: 1px solid var(--cyan);
+    color: #ecfeff;
+    padding: 10px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 0.82rem;
+    font-weight: 600;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 100;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+  }
+
+  @media (min-width: 700px) {
+    .info-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .info-item {
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+  }
+
+  .info-item strong {
+    color: #e2e8f0;
+    display: block;
+    margin-bottom: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    color: var(--cyan);
+    background: rgba(6, 182, 212, 0.1);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+          <path d="M2 12h2M20 12h2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>EchoGuard Attendance</h1>
+        <p>Ultrasonic Acoustic Presence &amp; Voice-Locked Cryptographic Token System</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span class="pill" id="pillSampleRate"><span class="dot"></span>SR: -- Hz</span>
+      <span class="pill" id="pillNyquist"><span class="dot"></span>Nyquist: -- Hz</span>
+      <span class="pill" id="pillAudioState"><span class="dot"></span>Audio: Idle</span>
+    </div>
+  </header>
+
+  <!-- Dual-Mode Toggle -->
+  <div class="mode-bar" role="tablist">
+    <button class="mode-btn active-tx" id="tabTx" role="tab" aria-selected="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>
+      </svg>
+      Faculty Transmitter (TX)
+    </button>
+    <button class="mode-btn" id="tabRx" role="tab" aria-selected="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+      </svg>
+      Student Receiver (RX)
+    </button>
+  </div>
+
+  <!-- FACULTY TRANSMITTER VIEW -->
+  <section id="viewTx">
+    <div class="grid-2">
+      <!-- 1. Voice Enrollment -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">1. Faculty Voice Enrollment</div>
+          <span class="card-sub">Raw Mic • No Noise Suppression</span>
+        </div>
+        <p style="font-size:0.8rem;color:var(--text-dim);margin-bottom:12px;">
+          Records a 3-second real voice passphrase using raw microphone capture (<code>echoCancellation: false</code>, <code>noiseSuppression: false</code>, <code>autoGainControl: false</code>) to extract an acoustic fingerprint and derive your HMAC-SHA256 rolling seed.
+        </p>
+
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Peak Freq</div>
+            <div class="metric-value cyan" id="vpPeak">-- Hz</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Centroid</div>
+            <div class="metric-value" id="vpCentroid">-- Hz</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">RMS Energy</div>
+            <div class="metric-value" id="vpRms">--</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Voice Status</div>
+            <div class="metric-value amber" id="vpStatus">Unenrolled</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-bar amber" id="enrollProgress"></div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <button class="btn btn-cyan" id="btnEnroll">Record 3s Voice Print</button>
+          <button class="btn" id="btnResetSeed">New Session Secret</button>
+        </div>
+
+        <div class="field" style="margin-top:14px;margin-bottom:0;">
+          <label>Voice Fingerprint Hash (SHA-256 Digest) <span id="voiceHashShort">--</span></label>
+          <input type="text" id="voiceHashInput" readonly placeholder="Enroll faculty voice to generate real acoustic hash" />
+        </div>
+      </div>
+
+      <!-- 2. FSK Transmitter -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">2. Acoustic FSK Transmitter (TX)</div>
+          <span class="card-sub">Safe Gain Ceiling ≤ 0.50</span>
+        </div>
+
+        <div class="token-box">
+          <div style="font-size:0.7rem;color:var(--text-muted);letter-spacing:0.08em;text-transform:uppercase;">Rolling 30s Voice-Locked Token (4-Byte)</div>
+          <div class="token-hex" id="txTokenHex">--------</div>
+          <div class="token-meta">Window ID: <span id="txWindowId">--</span> • Checksum: <span id="txChecksum">--</span> • Carrier: <span id="txCarrierInfo">18000 / 18600 / 19200 Hz</span></div>
+          <div class="progress-wrap" style="margin-top:10px;margin-bottom:0;">
+            <div class="progress-bar" id="txCountdownBar"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Frequency Band Mode</label>
+          <select id="txBandSelect">
+            <option value="ultrasonic">Near-Ultrasonic (18,000 Hz – 19,800 Hz) — Silent on most ears</option>
+            <option value="audible">Audible Test Mode (1,800 Hz – 3,600 Hz) — Dev speaker/ear verification</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Output Gain (Hardware-Safe Limiter) <span id="txGainLabel">0.35</span></label>
+          <input type="range" id="txGainRange" min="0.05" max="0.50" step="0.01" value="0.35" />
+        </div>
+
+        <div class="row">
+          <button class="btn btn-cyan" id="btnTxOnce" disabled>Transmit Single Packet</button>
+          <button class="btn btn-emerald" id="btnTxLoop" disabled>Start Beacon Loop</button>
+          <button class="btn btn-rose" id="btnTxStop" disabled>Stop TX</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pair RX Key -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">3. Share Session Key (Pair RX Device)</div>
+        <span class="card-sub">Required so no other device can decode or forge tokens</span>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>Paired Session Configuration JSON</label>
+        <textarea id="pairExportJson" readonly placeholder="Enroll faculty voice to generate real pairing key..."></textarea>
+      </div>
+      <div class="row">
+        <button class="btn btn-cyan" id="btnCopyPair" disabled>Copy Pairing Key</button>
+        <span style="font-size:0.78rem;color:var(--text-dim);">Paste this JSON into the Student Receiver (RX) tab on another device (or test in the RX tab here).</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- STUDENT RECEIVER VIEW -->
+  <section id="viewRx" class="hidden">
+    <div class="grid-2">
+      <!-- RX Pairing & Controls -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">1. Receiver Pairing &amp; Controls</div>
+          <span class="card-sub">FFT 8192 • ±1 Window Drift</span>
+        </div>
+
+        <div class="field">
+          <label>Paste Paired Faculty Session Key JSON</label>
+          <textarea id="pairImportJson" placeholder='{"voiceHash":"...","sessionSecret":"...","band":"ultrasonic"}'></textarea>
+        </div>
+
+        <div class="row" style="margin-bottom:12px;">
+          <button class="btn btn-emerald" id="btnApplyPair">Load Pairing Key</button>
+          <button class="btn" id="btnUseLocalTxKey">Use Local TX Key (Same Device Test)</button>
+        </div>
+
+        <div class="field">
+          <label>Detection Band Mode</label>
+          <select id="rxBandSelect">
+            <option value="ultrasonic">Near-Ultrasonic (18,000 Hz – 19,800 Hz)</option>
+            <option value="audible">Audible Test Mode (1,800 Hz – 3,600 Hz)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>SNR Detection Threshold (dB above band floor) <span id="rxSnrThreshLabel">14 dB</span></label>
+          <input type="range" id="rxSnrThresh" min="6" max="30" step="1" value="14" />
+        </div>
+
+        <div class="row">
+          <button class="btn btn-emerald" id="btnRxStart">Start Listening (Raw Mic)</button>
+          <button class="btn btn-rose" id="btnRxStop" disabled>Stop Listening</button>
+        </div>
+      </div>
+
+      <!-- Live Detection Status -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">2. Live Demodulation &amp; Verification</div>
+          <span class="card-sub">FSK Preamble → 4B Token → XOR</span>
+        </div>
+
+        <div class="rx-banner" id="rxBanner">
+          <div>
+            <div class="rx-status-title" id="rxStatusTitle">Idle — Not Listening</div>
+            <div class="rx-status-desc" id="rxStatusDesc">Load a pairing key and click Start Listening.</div>
+          </div>
+          <span class="pill" id="rxStatePill"><span class="dot"></span>IDLE</span>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Peak Freq</div>
+            <div class="metric-value emerald" id="rxPeakFreq">-- Hz</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Band Peak dB</div>
+            <div class="metric-value" id="rxPeakDb">-- dB</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">SNR</div>
+            <div class="metric-value cyan" id="rxSnrDb">-- dB</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Expected Token</div>
+            <div class="metric-value" id="rxExpectedToken">--------</div>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:0;">
+          <label>Live Bit Frame Buffer (40 bits = 32-bit Token + 8-bit XOR) <span id="rxBitCount">0 / 40</span></label>
+          <input type="text" id="rxBitBuffer" readonly placeholder="Waiting for sync preamble..." />
+        </div>
+      </div>
+    </div>
+
+    <!-- Real Timestamped Detection Log -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">3. Real-Time Detected Packets Log</div>
+        <button class="btn" id="btnClearLog" style="padding:5px 10px;font-size:0.74rem;">Clear Log</button>
+      </div>
+      <div class="log-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Received Hex</th>
+              <th>XOR</th>
+              <th>Status</th>
+              <th>SNR</th>
+              <th>Window</th>
+            </tr>
+          </thead>
+          <tbody id="rxLogBody">
+            <tr><td colspan="6" class="empty-state">No packets detected yet. Zero mock data — live acoustic captures only.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- REAL-TIME ACOUSTIC VISUALIZER -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Real-Time Acoustic Visualizer</div>
+      <span class="card-sub" id="vizRangeLabel">Target Band Highlighted • Full FFT Spectrum + Waterfall</span>
+    </div>
+    <div class="viz-stack">
+      <div class="canvas-box">
+        <div class="canvas-label">FFT Spectrum (dB vs Frequency)</div>
+        <canvas id="spectrumCanvas"></canvas>
+      </div>
+      <div class="canvas-box">
+        <div class="canvas-label">Waterfall Spectrogram (Time Scroll)</div>
+        <canvas id="waterfallCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEV & HARDWARE SAFETY INFO -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Dev &amp; Hardware Safety Info</div>
+      <span class="card-sub">Transparent Web Audio Constraints</span>
+    </div>
+    <div class="info-grid">
+      <div class="info-item">
+        <strong>Raw Audio Constraints</strong>
+        Requests <code>echoCancellation: false</code>, <code>noiseSuppression: false</code>, and <code>autoGainControl: false</code> so OS/browser voice filters do not strip 18–20 kHz near-ultrasonic carriers.
+      </div>
+      <div class="info-item">
+        <strong>Speaker &amp; Ear Safety Ceiling</strong>
+        TX uses a 15 ms linear attack/release envelope on every FSK tone to prevent speaker popping or DC clicks, and hard-caps maximum output gain at <code>0.50</code>.
+      </div>
+      <div class="info-item">
+        <strong>Nyquist Limit &amp; Resolution</strong>
+        Live audio context sample rate is <code id="infoSampleRate">-- Hz</code>, giving a Nyquist ceiling of <code id="infoNyquist">-- Hz</code>. With <code>fftSize = 8192</code>, each FFT bin is <code id="infoBinRes">-- Hz</code> wide.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Band Frequency Definitions (Hz)
+  const BANDS = {
+    ultrasonic: {
+      name: 'Near-Ultrasonic',
+      preamble: 19800,
+      f0: 18000,
+      f1: 18600,
+      sep: 19200,
+      minView: 17000,
+      maxView: 21000
+    },
+    audible: {
+      name: 'Audible Test Mode',
+      preamble: 3600,
+      f0: 1800,
+      f1: 2400,
+      sep: 3000,
+      minView: 1000,
+      maxView: 4500
+    }
+  };
+
+  // FSK Timing Constants (ms)
+  const PREAMBLE_MS = 220;
+  const BIT_MS = 65;
+  const RAMP_SEC = 0.015; // 15ms smooth attack/release envelope
+
+  // Application State
+  const state = {
+    audioCtx: null,
+    analyser: null,
+    micStream: null,
+    micSource: null,
+    mode: 'tx', // 'tx' | 'rx'
+    band: 'ultrasonic',
+    rxBand: 'ultrasonic',
+    sessionSecret: generateHexSecret(16),
+    voiceHash: '',
+    voiceFeatures: null,
+    txLoopTimer: null,
+    txBusy: false,
+    txActiveOsc: null,
+    rxListening: false,
+    rxPairKey: null,
+    rxSnrThresh: 14,
+    rxSyncState: 'IDLE', // 'IDLE' | 'SYNC' | 'COLLECT'
+    rxBits: [],
+    rxLastBitTime: 0,
+    rxBitSampleLock: 0,
+    rxLastLogTime: 0,
+    currentWindowId: 0,
+    currentTokenHex: '',
+    currentChecksumHex: '',
+    rafId: null
+  };
+
+  // DOM Helpers
+  const $ = id => document.getElementById(id);
+
+  function showToast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function generateHexSecret(bytesLen) {
+    const buf = new Uint8Array(bytesLen);
+    crypto.getRandomValues(buf);
+    return Array.from(buf).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function getWindowId(offset = 0) {
+    return Math.floor(Date.now() / 30000) + offset;
+  }
+
+  function computeXorChecksum(bytes) {
+    let x = 0;
+    for (let i = 0; i < bytes.length; i++) x ^= bytes[i];
+    return x & 0xff;
+  }
+
+  function bytesToHex(bytes) {
+    return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
+  function hexToBytes(hex) {
+    const out = [];
+    for (let i = 0; i < hex.length; i += 2) {
+      out.push(parseInt(hex.substr(i, 2), 16));
+    }
+    return new Uint8Array(out);
+  }
+
+  // Real HMAC-SHA256 Token Derivation using Web Crypto API
+  async function deriveToken(voiceHash, sessionSecret, windowId) {
+    const enc = new TextEncoder();
+    const keyData = enc.encode(`${voiceHash}:${sessionSecret}`);
+    const cryptoKey = await crypto.subtle.importKey(
+      'raw',
+      keyData,
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(String(windowId)));
+    const full = new Uint8Array(sig);
+    const tokenBytes = full.slice(0, 4); // 4-byte rolling token
+    const checksum = computeXorChecksum(tokenBytes);
+    return {
+      bytes: tokenBytes,
+      hex: bytesToHex(tokenBytes),
+      checksum,
+      checksumHex: checksum.toString(16).padStart(2, '0').toUpperCase()
+    };
+  }
+
+  async function sha256Hex(str) {
+    const enc = new TextEncoder();
+    const buf = await crypto.subtle.digest('SHA-256', enc.encode(str));
+    return bytesToHex(new Uint8Array(buf));
+  }
+
+  // Initialize / Resume AudioContext
+  async function ensureAudioContext() {
+    if (!state.audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      state.audioCtx = new AC({ latencyHint: 'interactive' });
+      state.analyser = state.audioCtx.createAnalyser();
+      state.analyser.fftSize = 8192;
+      state.analyser.smoothingTimeConstant = 0.25;
+      updateAudioMetricsUI();
+    }
+    if (state.audioCtx.state === 'suspended') {
+      await state.audioCtx.resume();
+    }
+    updateAudioMetricsUI();
+    return state.audioCtx;
+  }
+
+  function updateAudioMetricsUI() {
+    if (!state.audioCtx) return;
+    const sr = state.audioCtx.sampleRate;
+    const nyq = sr / 2;
+    const binRes = sr / (state.analyser ? state.analyser.fftSize : 8192);
+    $('pillSampleRate').innerHTML = `<span class="dot"></span>SR: ${sr} Hz`;
+    $('pillNyquist').innerHTML = `<span class="dot"></span>Nyquist: ${nyq} Hz`;
+    $('infoSampleRate').textContent = `${sr} Hz`;
+    $('infoNyquist').textContent = `${nyq} Hz`;
+    $('infoBinRes').textContent = `${binRes.toFixed(2)} Hz`;
+    $('pillAudioState').className = 'pill active-cyan';
+    $('pillAudioState').innerHTML = `<span class="dot"></span>Audio: ${state.audioCtx.state}`;
+  }
+
+  // Request raw microphone with zero noise suppression / echo cancellation
+  async function getRawMicStream() {
+    return navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 1
+      }
+    });
+  }
+
+  function stopMicStream() {
+    if (state.micSource) {
+      try { state.micSource.disconnect(); } catch (_) {}
+      state.micSource = null;
+    }
+    if (state.micStream) {
+      state.micStream.getTracks().forEach(t => t.stop());
+      state.micStream = null;
+    }
+  }
+
+  // Mode Switching
+  function setMode(mode) {
+    state.mode = mode;
+    if (mode === 'tx') {
+      $('tabTx').className = 'mode-btn active-tx';
+      $('tabRx').className = 'mode-btn';
+      $('viewTx').classList.remove('hidden');
+      $('viewRx').classList.add('hidden');
+    } else {
+      $('tabTx').className = 'mode-btn';
+      $('tabRx').className = 'mode-btn active-rx';
+      $('viewTx').classList.add('hidden');
+      $('viewRx').classList.remove('hidden');
+    }
+  }
+
+  $('tabTx').addEventListener('click', () => setMode('tx'));
+  $('tabRx').addEventListener('click', () => setMode('rx'));
+
+  // 1. Faculty Voice Enrollment
+  $('btnEnroll').addEventListener('click', async () => {
+    try {
+      const ctx = await ensureAudioContext();
+      stopTx();
+      stopRx();
+      stopMicStream();
+
+      const stream = await getRawMicStream();
+      state.micStream = stream;
+      state.micSource = ctx.createMediaStreamSource(stream);
+      state.micSource.connect(state.analyser);
+
+      $('btnEnroll').disabled = true;
+      $('vpStatus').textContent = 'Recording...';
+      $('vpStatus').className = 'metric-value amber';
+
+      const freqData = new Uint8Array(state.analyser.frequencyBinCount);
+      const timeData = new Uint8Array(state.analyser.fftSize);
+      const peakList = [];
+      const centroidList = [];
+      const rmsList = [];
+      const durationMs = 3000;
+      const start = performance.now();
+
+      await new Promise(resolve => {
+        const timer = setInterval(() => {
+          const elapsed = performance.now() - start;
+          const pct = Math.min(100, (elapsed / durationMs) * 100);
+          $('enrollProgress').style.width = `${pct}%`;
+
+          state.analyser.getByteFrequencyData(freqData);
+          state.analyser.getByteTimeDomainData(timeData);
+
+          // RMS energy
+          let sumSq = 0;
+          for (let i = 0; i < timeData.length; i++) {
+            const v = (timeData[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          const rms = Math.sqrt(sumSq / timeData.length);
+          rmsList.push(rms);
+
+          // Peak freq & spectral centroid (voice band 80Hz - 4000Hz)
+          const nyq = ctx.sampleRate / 2;
+          const binHz = nyq / freqData.length;
+          const minBin = Math.floor(80 / binHz);
+          const maxBin = Math.min(freqData.length - 1, Math.floor(4000 / binHz));
+
+          let maxVal = -1, maxBinIdx = minBin;
+          let num = 0, den = 0;
+          for (let i = minBin; i <= maxBin; i++) {
+            const mag = freqData[i];
+            if (mag > maxVal) {
+              maxVal = mag;
+              maxBinIdx = i;
+            }
+            num += (i * binHz) * mag;
+            den += mag;
+          }
+          peakList.push(maxBinIdx * binHz);
+          centroidList.push(den > 0 ? num / den : 0);
+
+          if (elapsed >= durationMs) {
+            clearInterval(timer);
+            resolve();
+          }
+        }, 50);
+      });
+
+      const avg = arr => arr.reduce((a, b) => a + b, 0) / (arr.length || 1);
+      const peakAvg = Math.round(avg(peakList));
+      const centroidAvg = Math.round(avg(centroidList));
+      const rmsAvg = Number(avg(rmsList).toFixed(4));
+
+      // Quantize mildly for deterministic acoustic seed summary
+      const rawSignature = `${peakAvg}|${centroidAvg}|${rmsAvg}|${ctx.sampleRate}`;
+      const voiceHash = await sha256Hex(rawSignature);
+
+      state.voiceFeatures = { peakAvg, centroidAvg, rmsAvg };
+      state.voiceHash = voiceHash;
+
+      $('vpPeak').textContent = `${peakAvg} Hz`;
+      $('vpCentroid').textContent = `${centroidAvg} Hz`;
+      $('vpRms').textContent = rmsAvg.toFixed(4);
+      $('vpStatus').textContent = 'Enrolled';
+      $('vpStatus').className = 'metric-value emerald';
+      $('voiceHashInput').value = voiceHash;
+      $('voiceHashShort').textContent = `${voiceHash.slice(0, 12)}...`;
+
+      $('btnTxOnce').disabled = false;
+      $('btnTxLoop').disabled = false;
+      $('btnCopyPair').disabled = false;
+
+      stopMicStream();
+      await refreshRollingToken();
+      updatePairExport();
+      showToast('Faculty voice enrolled & HMAC seed derived.');
+    } catch (err) {
+      $('vpStatus').textContent = 'Mic Error';
+      $('vpStatus').className = 'metric-value rose';
+      showToast(`Mic error: ${err.message}`);
+    } finally {
+      $('btnEnroll').disabled = false;
+    }
+  });
+
+  $('btnResetSeed').addEventListener('click', async () => {
+    state.sessionSecret = generateHexSecret(16);
+    await refreshRollingToken();
+    updatePairExport();
+    showToast('Generated new session secret.');
+  });
+
+  function updatePairExport() {
+    if (!state.voiceHash) return;
+    const payload = {
+      voiceHash: state.voiceHash,
+      sessionSecret: state.sessionSecret,
+      band: state.band,
+      createdAt: new Date().toISOString()
+    };
+    $('pairExportJson').value = JSON.stringify(payload, null, 2);
+  }
+
+  $('btnCopyPair').addEventListener('click', async () => {
+    const text = $('pairExportJson').value;
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      $('pairExportJson').select();
+      document.execCommand('copy');
+    }
+    showToast('Pairing key JSON copied to clipboard.');
+  });
+
+  $('txBandSelect').addEventListener('change', e => {
+    state.band = e.target.value;
+    const b = BANDS[state.band];
+    $('txCarrierInfo').textContent = `${b.f0} / ${b.f1} / ${b.preamble} Hz`;
+    updatePairExport();
+  });
+
+  $('txGainRange').addEventListener('input', e => {
+    $('txGainLabel').textContent = Number(e.target.value).toFixed(2);
+  });
+
+  // Rolling 30-second token updater
+  async function refreshRollingToken() {
+    const win = getWindowId(0);
+    state.currentWindowId = win;
+    const secLeft = 30 - ((Date.now() / 1000) % 30);
+    $('txCountdownBar').style.width = `${(secLeft / 30) * 100}%`;
+
+    if (state.voiceHash) {
+      const tok = await deriveToken(state.voiceHash, state.sessionSecret, win);
+      state.currentTokenHex = tok.hex;
+      state.currentChecksumHex = tok.checksumHex;
+      $('txTokenHex').textContent = tok.hex;
+      $('txWindowId').textContent = win;
+      $('txChecksum').textContent = `0x${tok.checksumHex}`;
+    }
+
+    if (state.rxPairKey) {
+      const rxTok = await deriveToken(state.rxPairKey.voiceHash, state.rxPairKey.sessionSecret, win);
+      $('rxExpectedToken').textContent = rxTok.hex;
+    }
+  }
+  setInterval(refreshRollingToken, 250);
+
+  // 2. Safe FSK Transmission Engine (with 15ms linear attack/release envelope)
+  function playTone(freq, durationMs, gainLevel) {
+    return new Promise(resolve => {
+      const ctx = state.audioCtx;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      const dur = durationMs / 1000;
+      const safeGain = Math.min(0.50, Math.max(0.01, gainLevel));
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(safeGain, now + RAMP_SEC);
+      gain.gain.setValueAtTime(safeGain, Math.max(now + RAMP_SEC, now + dur - RAMP_SEC));
+      gain.gain.linearRampToValueAtTime(0, now + dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      if (state.analyser && !state.rxListening) {
+        gain.connect(state.analyser);
+      }
+
+      state.txActiveOsc = osc;
+      osc.start(now);
+      osc.stop(now + dur + 0.005);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+        if (state.txActiveOsc === osc) state.txActiveOsc = null;
+        resolve();
+      };
+    });
+  }
+
+  async function transmitPacket() {
+    if (!state.voiceHash || state.txBusy) return;
+    const ctx = await ensureAudioContext();
+    state.txBusy = true;
+    $('btnTxStop').disabled = false;
+
+    const band = BANDS[state.band];
+    const gainLevel = parseFloat($('txGainRange').value);
+    const win = getWindowId(0);
+    const tok = await deriveToken(state.voiceHash, state.sessionSecret, win);
+
+    // Build 40-bit frame: 32-bit token + 8-bit XOR checksum
+    const allBytes = [...tok.bytes, tok.checksum];
+    const bits = [];
+    for (const byte of allBytes) {
+      for (let b = 7; b >= 0; b--) {
+        bits.push((byte >> b) & 1);
+      }
+    }
+
+    // 1. Preamble Sync Tone
+    await playTone(band.preamble, PREAMBLE_MS, gainLevel);
+
+    // 2. Transmit 40 FSK bits
+    for (const bit of bits) {
+      if (!state.txBusy) break;
+      const f = bit === 1 ? band.f1 : band.f0;
+      await playTone(f, BIT_MS, gainLevel);
+    }
+
+    // 3. End separator tone
+    if (state.txBusy) {
+      await playTone(band.sep, 40, gainLevel * 0.5);
+    }
+
+    state.txBusy = false;
+    if (!state.txLoopTimer) {
+      $('btnTxStop').disabled = true;
+    }
+  }
+
+  function stopTx() {
+    if (state.txLoopTimer) {
+      clearInterval(state.txLoopTimer);
+      state.txLoopTimer = null;
+    }
+    state.txBusy = false;
+    if (state.txActiveOsc) {
+      try { state.txActiveOsc.stop(); } catch (_) {}
+      state.txActiveOsc = null;
+    }
+    $('btnTxLoop').disabled = !state.voiceHash;
+    $('btnTxStop').disabled = true;
+  }
+
+  $('btnTxOnce').addEventListener('click', () => transmitPacket());
+
+  $('btnTxLoop').addEventListener('click', () => {
+    if (!state.voiceHash || state.txLoopTimer) return;
+    $('btnTxLoop').disabled = true;
+    $('btnTxStop').disabled = false;
+    transmitPacket();
+    state.txLoopTimer = setInterval(() => {
+      if (!state.txBusy) transmitPacket();
+    }, 3600);
+    showToast('Beacon loop started.');
+  });
+
+  $('btnTxStop').addEventListener('click', () => {
+    stopTx();
+    showToast('Transmission stopped.');
+  });
+
+  // 3. Student Receiver (RX) Pairing & Listening
+  $('rxBandSelect').addEventListener('change', e => {
+    state.rxBand = e.target.value;
+  });
+
+  $('rxSnrThresh').addEventListener('input', e => {
+    state.rxSnrThresh = parseInt(e.target.value, 10);
+    $('rxSnrThreshLabel').textContent = `${state.rxSnrThresh} dB`;
+  });
+
+  $('btnApplyPair').addEventListener('click', async () => {
+    try {
+      const parsed = JSON.parse($('pairImportJson').value.trim());
+      if (!parsed.voiceHash || !parsed.sessionSecret) {
+        throw new Error('Missing voiceHash or sessionSecret');
+      }
+      state.rxPairKey = parsed;
+      if (parsed.band && BANDS[parsed.band]) {
+        state.rxBand = parsed.band;
+        $('rxBandSelect').value = parsed.band;
+      }
+      await refreshRollingToken();
+      showToast('Pairing key loaded successfully.');
+    } catch (err) {
+      showToast(`Invalid JSON: ${err.message}`);
+    }
+  });
+
+  $('btnUseLocalTxKey').addEventListener('click', async () => {
+    if (!state.voiceHash) {
+      showToast('Enroll faculty voice in TX tab first.');
+      return;
+    }
+    const payload = {
+      voiceHash: state.voiceHash,
+      sessionSecret: state.sessionSecret,
+      band: state.band
+    };
+    state.rxPairKey = payload;
+    state.rxBand = state.band;
+    $('rxBandSelect').value = state.band;
+    $('pairImportJson').value = JSON.stringify(payload, null, 2);
+    await refreshRollingToken();
+    showToast('Loaded local TX key into RX.');
+  });
+
+  function setRxBanner(kind, title, desc, pillText) {
+    const banner = $('rxBanner');
+    banner.className = `rx-banner ${kind}`;
+    $('rxStatusTitle').textContent = title;
+    $('rxStatusDesc').textContent = desc;
+    const pill = $('rxStatePill');
+    pill.innerHTML = `<span class="dot"></span>${pillText}`;
+    if (kind === 'verified') pill.className = 'pill active-emerald';
+    else if (kind === 'sync') pill.className = 'pill active-amber';
+    else if (kind === 'invalid') pill.className = 'pill';
+    else pill.className = 'pill active-cyan';
+  }
+
+  function appendRxLog(hex, xorOk, status, snr, winId) {
+    const tbody = $('rxLogBody');
+    if (tbody.querySelector('.empty-state')) tbody.innerHTML = '';
+    const tr = document.createElement('tr');
+    const time = new Date().toLocaleTimeString();
+    const color = status === 'VERIFIED' ? '#10b981' : '#f43f5e';
+    tr.innerHTML = `
+      <td>${time}</td>
+      <td>${hex}</td>
+      <td style="color:${xorOk ? '#10b981' : '#f43f5e'}">${xorOk ? 'PASS' : 'FAIL'}</td>
+      <td style="color:${color};font-weight:700">${status}</td>
+      <td>${snr.toFixed(1)} dB</td>
+      <td>${winId}</td>
+    `;
+    tbody.prepend(tr);
+  }
+
+  $('btnClearLog').addEventListener('click', () => {
+    $('rxLogBody').innerHTML = '<tr><td colspan="6" class="empty-state">No packets detected yet. Zero mock data — live acoustic captures only.</td></tr>';
+  });
+
+  $('btnRxStart').addEventListener('click', async () => {
+    try {
+      const ctx = await ensureAudioContext();
+      stopMicStream();
+      const stream = await getRawMicStream();
+      state.micStream = stream;
+      state.micSource = ctx.createMediaStreamSource(stream);
+      state.micSource.connect(state.analyser);
+
+      state.rxListening = true;
+      state.rxSyncState = 'IDLE';
+      state.rxBits = [];
+      $('btnRxStart').disabled = true;
+      $('btnRxStop').disabled = false;
+      setRxBanner('', 'Listening...', `Scanning ${BANDS[state.rxBand].name} band for FSK preamble.`, 'LISTEN');
+      showToast('RX listening with raw mic (no suppression).');
+    } catch (err) {
+      showToast(`Mic error: ${err.message}`);
+    }
+  });
+
+  function stopRx() {
+    state.rxListening = false;
+    state.rxSyncState = 'IDLE';
+    state.rxBits = [];
+    stopMicStream();
+    $('btnRxStart').disabled = false;
+    $('btnRxStop').disabled = true;
+    setRxBanner('', 'Idle — Not Listening', 'Load a pairing key and click Start Listening.', 'IDLE');
+  }
+
+  $('btnRxStop').addEventListener('click', stopRx);
+
+  // Validate demodulated 40-bit frame against ±1 window drift
+  async function verifyRxBits(bits, snr) {
+    const bytes = [];
+    for (let i = 0; i < 5; i++) {
+      let val = 0;
+      for (let b = 0; b < 8; b++) {
+        val = (val << 1) | bits[i * 8 + b];
+      }
+      bytes.push(val);
+    }
+    const tokenBytes = bytes.slice(0, 4);
+    const recvChecksum = bytes[4];
+    const calcChecksum = computeXorChecksum(tokenBytes);
+    const xorOk = recvChecksum === calcChecksum;
+    const recvHex = bytesToHex(tokenBytes);
+
+    let matchedWindow = null;
+    if (xorOk && state.rxPairKey) {
+      for (const offset of [0, -1, 1]) {
+        const w = getWindowId(offset);
+        const expected = await deriveToken(state.rxPairKey.voiceHash, state.rxPairKey.sessionSecret, w);
+        if (expected.hex === recvHex) {
+          matchedWindow = w;
+          break;
+        }
+      }
+    }
+
+    if (matchedWindow !== null) {
+      setRxBanner('verified', 'Verified Present!', `Matched faculty voice-locked token ${recvHex} (Win ${matchedWindow}).`, 'VERIFIED');
+      appendRxLog(recvHex, true, 'VERIFIED', snr, matchedWindow);
+    } else {
+      setRxBanner('invalid', 'Noise / Invalid Token', `Received ${recvHex} (${xorOk ? 'Key mismatch' : 'XOR fail'}).`, 'INVALID');
+      appendRxLog(recvHex, xorOk, xorOk ? 'KEY MISMATCH' : 'XOR FAIL', snr, getWindowId(0));
+    }
+  }
+
+  // Real-time FFT Bin Energy Helper
+  function getFreqDb(floatData, freq, sampleRate) {
+    const nyq = sampleRate / 2;
+    const idx = Math.round((freq / nyq) * floatData.length);
+    let maxDb = -120;
+    for (let i = Math.max(0, idx - 2); i <= Math.min(floatData.length - 1, idx + 2); i++) {
+      if (floatData[i] > maxDb) maxDb = floatData[i];
+    }
+    return maxDb;
+  }
+
+  // 4. Visualizer & RX Demodulation Loop
+  const specCanvas = $('spectrumCanvas');
+  const wfCanvas = $('waterfallCanvas');
+  const specCtx = specCanvas.getContext('2d');
+  const wfCtx = wfCanvas.getContext('2d');
+
+  function resizeCanvases() {
+    [specCanvas, wfCanvas].forEach(c => {
+      const rect = c.getBoundingClientRect();
+      if (c.width !== Math.floor(rect.width) || c.height !== Math.floor(rect.height)) {
+        c.width = Math.max(300, Math.floor(rect.width));
+        c.height = Math.max(120, Math.floor(rect.height));
+      }
+    });
+  }
+  window.addEventListener('resize', resizeCanvases);
+  resizeCanvases();
+
+  function renderLoop() {
+    state.rafId = requestAnimationFrame(renderLoop);
+    resizeCanvases();
+
+    const w = specCanvas.width;
+    const h = specCanvas.height;
+    specCtx.fillStyle = '#05080f';
+    specCtx.fillRect(0, 0, w, h);
+
+    if (!state.analyser || !state.audioCtx) return;
+
+    const fftLen = state.analyser.frequencyBinCount;
+    const byteData = new Uint8Array(fftLen);
+    const floatData = new Float32Array(fftLen);
+    state.analyser.getByteFrequencyData(byteData);
+    state.analyser.getFloatFrequencyData(floatData);
+
+    const activeBand = state.mode === 'tx' ? BANDS[state.band] : BANDS[state.rxBand];
+    const sr = state.audioCtx.sampleRate;
+    const nyq = sr / 2;
+
+    // Draw target band highlight
+    const xMin = (activeBand.minView / nyq) * w;
+    const xMax = (activeBand.maxView / nyq) * w;
+    specCtx.fillStyle = 'rgba(6, 182, 212, 0.10)';
+    specCtx.fillRect(xMin, 0, Math.max(4, xMax - xMin), h);
+
+    // Draw FFT spectrum line
+    specCtx.beginPath();
+    specCtx.strokeStyle = '#06b6d4';
+    specCtx.lineWidth = 1.6;
+    for (let x = 0; x < w; x++) {
+      const bin = Math.floor((x / w) * fftLen);
+      const val = byteData[bin] / 255;
+      const y = h - val * (h - 14) - 4;
+      if (x === 0) specCtx.moveTo(x, y);
+      else specCtx.lineTo(x, y);
+    }
+    specCtx.stroke();
+
+    // Waterfall scroll
+    const wfW = wfCanvas.width;
+    const wfH = wfCanvas.height;
+    wfCtx.drawImage(wfCanvas, 0, 1, wfW, wfH - 1, 0, 0, wfW, wfH - 1);
+    for (let x = 0; x < wfW; x++) {
+      const bin = Math.floor((x / wfW) * fftLen);
+      const v = byteData[bin];
+      const hue = 190 + (v / 255) * 140;
+      const light = (v / 255) * 58;
+      wfCtx.fillStyle = `hsl(${hue}, 90%, ${light}%)`;
+      wfCtx.fillRect(x, wfH - 1, 1, 1);
+    }
+
+    // Real-Time RX Demodulation
+    if (state.rxListening) {
+      const band = BANDS[state.rxBand];
+      const binHz = nyq / fftLen;
+      const startBin = Math.floor(band.minView / binHz);
+      const endBin = Math.min(fftLen - 1, Math.floor(band.maxView / binHz));
+
+      let sumDb = 0, count = 0, peakDb = -120, peakBin = startBin;
+      for (let i = startBin; i <= endBin; i++) {
+        const d = floatData[i];
+        if (isFinite(d)) {
+          sumDb += d;
+          count++;
+          if (d > peakDb) {
+            peakDb = d;
+            peakBin = i;
+          }
+        }
+      }
+      const floorDb = count > 0 ? sumDb / count : -100;
+      const snr = peakDb - floorDb;
+      const peakFreq = Math.round(peakBin * binHz);
+
+      $('rxPeakFreq').textContent = `${peakFreq} Hz`;
+      $('rxPeakDb').textContent = `${peakDb.toFixed(1)} dB`;
+      $('rxSnrDb').textContent = `${snr.toFixed(1)} dB`;
+
+      const dbPre = getFreqDb(floatData, band.preamble, sr);
+      const db0 = getFreqDb(floatData, band.f0, sr);
+      const db1 = getFreqDb(floatData, band.f1, sr);
+      const now = performance.now();
+
+      if (state.rxSyncState === 'IDLE') {
+        if ((dbPre - floorDb) > state.rxSnrThresh) {
+          state.rxSyncState = 'SYNC';
+          state.rxBits = [];
+          state.rxLastBitTime = now + PREAMBLE_MS;
+          setRxBanner('sync', 'Sync Locked!', 'Preamble detected — demodulating 40-bit FSK frame...', 'SYNC');
+        }
+      } else if (state.rxSyncState === 'SYNC') {
+        if (now >= state.rxLastBitTime + BIT_MS * 0.5) {
+          const bit = db1 >= db0 ? 1 : 0;
+          state.rxBits.push(bit);
+          state.rxLastBitTime += BIT_MS;
+          $('rxBitBuffer').value = state.rxBits.join('');
+          $('rxBitCount').textContent = `${state.rxBits.length} / 40`;
+
+          if (state.rxBits.length >= 40) {
+            const captured = state.rxBits.slice(0, 40);
+            state.rxSyncState = 'IDLE';
+            state.rxBits = [];
+            verifyRxBits(captured, snr);
+          }
+        }
+      }
+    }
+  }
+  renderLoop();
+})();
+</script>
+</body>
+</html>
